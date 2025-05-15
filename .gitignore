@@ -172,3 +172,20 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Proyecto: Diferencias por Compra
+data/raw/
+data/processed/
+
+# Airflow (si se usa más adelante)
+airflow.db
+airflow.cfg
+logs/
+
+# Archivos temporales
+*.tmp
+*.bak
+*.swp
+
+
+
