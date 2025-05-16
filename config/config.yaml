@@ -1,0 +1,32 @@
+entorno: desarrollo
+
+periodo:
+  fecha_inicio: "2025-05-01"
+  fecha_fin: "2025-07-31"
+
+archivos:
+  datos_csv_valorizado: "data/raw/valorizado_mensual.csv"
+  factores_referenciacion: "data/raw/factores_fr.xlsx"
+  reconversion: "data/raw/reconversion_mes_anterior.xlsx"
+  bloques: "data/processed/bloques.csv"
+  prorrdx: "data/processed/prorrdx.csv"
+  resumen_anexado: "data/raw/anexado_energia.xlsx"
+
+rutas:
+  crudos: "data/raw"
+  procesados: "data/processed"
+  logs: "logs"
+  reportes: "reports"
+
+base_datos:
+  motor: postgresql
+  host: localhost
+  puerto: 5432
+  usuario: postgres
+  password: admin
+  nombre: diferencias_por_compra
+
+parametros:
+  filtrar_tipo1: "R"
+  encoding_csv: "utf-8"
+  separador_csv: ";"
