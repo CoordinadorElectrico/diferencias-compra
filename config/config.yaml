@@ -30,3 +30,13 @@ parametros:
   filtrar_tipo1: "R"
   encoding_csv: "utf-8"
   separador_csv: ";"
+
+descarga:
+  anio_objetivo: 2025
+  mes_objetivo: 3        # Marzo
+  tipo_informe: "definitivo"
+  nombre_zip: "03-Bases-de-Datos"
+  archivo_zip: "03-Bases-de-Datos_2503_BD01-3.zip"
+  carpeta_destino: "data/raw"
+  subcarpeta: "valorizado"
+
