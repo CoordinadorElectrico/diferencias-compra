@@ -6,6 +6,10 @@ from typing import Optional
 import typer
 
 from diferencias_compra.audit.checks_inputs import inspect_inputs, render_report
+from diferencias_compra.bronze.balance import (
+    build_bronze_balance_valorizado,
+    render_bronze_balance_report,
+)
 from diferencias_compra.bronze.cmg import (
     build_bronze_cmg,
     render_bronze_cmg_report,
@@ -235,6 +239,48 @@ def construir_bronze_cmg(
         overwrite=overwrite,
     )
     render_bronze_cmg_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-balance")
+def construir_bronze_balance(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet bronze si ya existe.",
+    ),
+    hash_archivos: bool = typer.Option(
+        False,
+        "--hash-archivos",
+        help=(
+            "Calcula SHA-256 de los CSV fuente. "
+            "No se recomienda por defecto porque cada archivo puede pesar varios GB."
+        ),
+    ),
+) -> None:
+    """
+    Construye la capa bronze mensual del balance valorizado regulado.
+    """
+    report = build_bronze_balance_valorizado(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+        compute_hash=hash_archivos,
+    )
+    render_bronze_balance_report(report)
 
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
