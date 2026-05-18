@@ -18,6 +18,10 @@ from diferencias_compra.bronze.factores_referenciacion import (
     build_bronze_factores_referenciacion,
     render_bronze_fr_report,
 )
+from diferencias_compra.bronze.mappings import (
+    build_bronze_mappings,
+    render_bronze_mappings_report,
+)
 
 app = typer.Typer(
     name="difcompra",
@@ -95,6 +99,39 @@ def construir_bronze_fr(
         overwrite=overwrite,
     )
     render_bronze_fr_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-mappings")
+def construir_bronze_mappings(
+    semestre: str = typer.Option(
+        ...,
+        "--semestre",
+        "-s",
+        help="Semestre en formato YYYYSN. Ejemplo: 2026S1.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe los Parquet bronze de mappings si ya existen.",
+    ),
+) -> None:
+    """
+    Construye la capa bronze semestral de mappings operativos.
+    """
+    report = build_bronze_mappings(
+        semestre=semestre,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_bronze_mappings_report(report)
 
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)

@@ -6,6 +6,12 @@ inputs:
   factores_referenciacion:
     archivo: "data/raw/semestral/2026S1/factores_referenciacion/Tablas Informe 1erSem2026 v.01.xlsx"
 
+  mappings:
+    barra_balance_a_punto_retiro_armo: "config/mappings/2026S1_barra_balance_a_punto_retiro_armo.csv"
+    nudo_nacional_a_barra_cmg: "config/mappings/2026S1_nudo_nacional_a_barra_cmg.csv"
+
 outputs:
   bronze:
     factores_referenciacion: "data/bronze/semestral/2026S1/factores_referenciacion_long.parquet"
+    mapping_barra_balance_a_punto_retiro_armo: "data/bronze/semestral/2026S1/mapping_barra_balance_a_punto_retiro_armo.parquet"
+    mapping_nudo_nacional_a_barra_cmg: "data/bronze/semestral/2026S1/mapping_nudo_nacional_a_barra_cmg.parquet"
