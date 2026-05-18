@@ -1,0 +1,11 @@
+semestre: "2026S1"
+anio: 2026
+numero_semestre: 1
+
+inputs:
+  factores_referenciacion:
+    archivo: "data/raw/semestral/2026S1/factores_referenciacion/Tablas Informe 1erSem2026 v.01.xlsx"
+
+outputs:
+  bronze:
+    factores_referenciacion: "data/bronze/semestral/2026S1/factores_referenciacion_long.parquet"

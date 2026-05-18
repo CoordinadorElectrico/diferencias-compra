@@ -6,6 +6,10 @@ from typing import Optional
 import typer
 
 from diferencias_compra.audit.checks_inputs import inspect_inputs, render_report
+from diferencias_compra.bronze.factores_referenciacion import (
+    build_bronze_factores_referenciacion,
+    render_bronze_fr_report,
+)
 
 app = typer.Typer(
     name="difcompra",
@@ -50,6 +54,37 @@ def inspeccionar_entradas(
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
 
+@app.command("construir-bronze-fr")
+def construir_bronze_fr(
+    semestre: str = typer.Option(
+        ...,
+        "--semestre",
+        "-s",
+        help="Semestre en formato YYYYSN. Ejemplo: 2026S1.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet bronze si ya existe.",
+    ),
+) -> None:
+    """
+    Construye la capa bronze semestral de Factores de Referenciación.
+    """
+    report = build_bronze_factores_referenciacion(
+        semestre=semestre,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_bronze_fr_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
 
 if __name__ == "__main__":
     app()
