@@ -1,0 +1,15 @@
+polars
+duckdb
+pyarrow
+openpyxl
+xlsxwriter
+typer
+pydantic
+pydantic-settings
+pyyaml
+rich
+plotly
+jinja2
+pytest
+ruff
+mypy

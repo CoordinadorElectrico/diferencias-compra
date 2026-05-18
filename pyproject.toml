@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diferencias-compra"
+version = "0.1.0"
+description = "Automatización trazable y auditable del cálculo mensual de Diferencias por Compra."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "duckdb",
+    "polars",
+    "pyarrow",
+    "openpyxl",
+    "xlsxwriter",
+    "typer",
+    "pydantic",
+    "pydantic-settings",
+    "pyyaml",
+    "rich",
+    "plotly",
+    "jinja2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+    "mypy",
+]
+
+[project.scripts]
+difcompra = "diferencias_compra.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true

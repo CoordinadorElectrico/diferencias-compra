@@ -1,0 +1,72 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Entorno
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Logs y salidas temporales
+*.log
+tmp/
+temp/
+
+# Archivos pesados o de datos
+*.zip
+*.xlsx
+*.xls
+*.xlsm
+*.parquet
+*.duckdb
+*.db
+
+# CSV: por defecto no versionar CSV de datos,
+# pero sí permitir diccionarios técnicos bajo config/
+*.csv
+!config/**/*.csv
+
+# Capas de datos: no versionar insumos ni salidas
+data/raw/**
+data/input/**
+data/bronze/**
+data/silver/**
+data/gold/**
+
+# Evidencia de ejecución: no versionar runs en Git
+runs/**
+
+# Warehouse local: no versionar
+warehouse/**
+
+# Permitir .gitkeep para conservar estructura mínima
+!data/raw/**/
+!data/input/**/
+!data/bronze/**/
+!data/silver/**/
+!data/gold/**/
+!data/**/.gitkeep
+!runs/**/
+!runs/**/.gitkeep
+!warehouse/
+!warehouse/.gitkeep
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+*.egg-info/
+src/*.egg-info/

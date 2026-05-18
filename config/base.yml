@@ -1,0 +1,31 @@
+proceso: "diferencias-compra"
+zona_horaria: "America/Santiago"
+
+csv:
+  separador: ";"
+  decimal: "."
+  encoding: "utf-8"
+
+sistemas_validos:
+  - A
+  - B
+  - C
+  - D
+  - E
+  - F
+
+calculo:
+  filtro_tipo_regulado:
+    - "R"
+  politica_signo: "retiro_positivo"
+
+tolerancias:
+  fr_suma_por_punto_retiro: 0.00000001
+  prorrata_por_grupbalance: 0.00000001
+  energia_kwh: 0.01
+  valorizacion_clp: 1.0
+  comparacion_porcentual: 0.000001
+
+nombres_archivos:
+  balance_norte: "Medidas_Valorizadas_15min_Norte Distribución.csv"
+  balance_sur: "Medidas_Valorizadas_15min_Sur Distribución.csv"
