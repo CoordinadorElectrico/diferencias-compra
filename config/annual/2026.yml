@@ -1,0 +1,12 @@
+anio: 2026
+
+inputs:
+  contratos_regulados:
+    archivo: "data/raw/annual/2026/contratos_regulados/Montos-Contratados-y-Facturados-2026.xlsx"
+    hoja: "Contabilizacion Energia"
+    fila_encabezados: 2
+    fila_inicio_datos: 3
+
+outputs:
+  bronze:
+    contratos_regulados: "data/bronze/annual/2026/contratos_regulados_raw.parquet"
