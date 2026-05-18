@@ -6,6 +6,10 @@ from typing import Optional
 import typer
 
 from diferencias_compra.audit.checks_inputs import inspect_inputs, render_report
+from diferencias_compra.bronze.cmg import (
+    build_bronze_cmg,
+    render_bronze_cmg_report,
+)
 from diferencias_compra.bronze.contratos import (
     build_bronze_contratos_regulados,
     render_bronze_contratos_report,
@@ -198,6 +202,39 @@ def construir_bronze_fp(
         overwrite=overwrite,
     )
     render_bronze_factores_perdida_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-cmg")
+def construir_bronze_cmg(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet bronze si ya existe.",
+    ),
+) -> None:
+    """
+    Construye la capa bronze mensual de costos marginales quinceminutales.
+    """
+    report = build_bronze_cmg(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_bronze_cmg_report(report)
 
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
