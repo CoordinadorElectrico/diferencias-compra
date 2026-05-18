@@ -10,6 +10,10 @@ from diferencias_compra.bronze.contratos import (
     build_bronze_contratos_regulados,
     render_bronze_contratos_report,
 )
+from diferencias_compra.bronze.factores_perdida import (
+    build_bronze_factores_perdida,
+    render_bronze_factores_perdida_report,
+)
 from diferencias_compra.bronze.factores_referenciacion import (
     build_bronze_factores_referenciacion,
     render_bronze_fr_report,
@@ -124,6 +128,39 @@ def construir_bronze_contratos(
         overwrite=overwrite,
     )
     render_bronze_contratos_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-fp")
+def construir_bronze_fp(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet bronze si ya existe.",
+    ),
+) -> None:
+    """
+    Construye la capa bronze mensual de factores de pérdida de energía.
+    """
+    report = build_bronze_factores_perdida(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_bronze_factores_perdida_report(report)
 
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
