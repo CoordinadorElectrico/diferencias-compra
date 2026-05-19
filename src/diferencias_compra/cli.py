@@ -38,6 +38,10 @@ from diferencias_compra.bronze.mappings import (
     build_bronze_mappings,
     render_bronze_mappings_report,
 )
+from diferencias_compra.silver.contratos import (
+    build_silver_contratos,
+    render_silver_contratos_report,
+)
 
 app = typer.Typer(
     name="difcompra",
@@ -399,6 +403,50 @@ def construir_bronze_periodo(
         fail_fast=not continuar_si_falla,
     )
     render_bronze_periodo_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-silver-contratos")
+def construir_silver_contratos(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet silver de contratos si ya existe.",
+    ),
+) -> None:
+    """
+    Construye la capa silver mensual de contratos regulados.
+
+    Esta etapa:
+    - selecciona la energía mensual del período;
+    - conserva solo contratos con energía mensual positiva;
+    - homologa el suministrador actual informado;
+    - asigna grupo balance base por distribuidora;
+    - aplica override por distribuidora y licitación cuando corresponde;
+    - construye grupo_balance y nombre_corto_balance;
+    - calcula la prorrata contractual por grupo_balance.
+
+    Esta etapa no calcula Diferencias por Compra finales.
+    """
+    report = build_silver_contratos(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_silver_contratos_report(report)
 
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)

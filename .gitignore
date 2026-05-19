@@ -69,4 +69,4 @@ Thumbs.db
 desktop.ini
 
 *.egg-info/
-src/*.egg-info/
+src/*.egg-info/scratch/
