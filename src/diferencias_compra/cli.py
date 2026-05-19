@@ -6,6 +6,34 @@ from typing import Optional
 import typer
 
 from diferencias_compra.audit.checks_inputs import inspect_inputs, render_report
+from diferencias_compra.bronze.balance import (
+    build_bronze_balance_valorizado,
+    render_bronze_balance_report,
+)
+from diferencias_compra.bronze.builder import (
+    build_bronze_periodo,
+    render_bronze_periodo_report,
+)
+from diferencias_compra.bronze.cmg import (
+    build_bronze_cmg,
+    render_bronze_cmg_report,
+)
+from diferencias_compra.bronze.contratos import (
+    build_bronze_contratos_regulados,
+    render_bronze_contratos_report,
+)
+from diferencias_compra.bronze.factores_perdida import (
+    build_bronze_factores_perdida,
+    render_bronze_factores_perdida_report,
+)
+from diferencias_compra.bronze.factores_referenciacion import (
+    build_bronze_factores_referenciacion,
+    render_bronze_fr_report,
+)
+from diferencias_compra.bronze.mappings import (
+    build_bronze_mappings,
+    render_bronze_mappings_report,
+)
 
 app = typer.Typer(
     name="difcompra",
@@ -42,10 +70,280 @@ def inspeccionar_entradas(
     ),
 ) -> None:
     """
-    Inspecciona existencia, estructura y consistencia básica de entradas del período.
+    Inspecciona existencia, estructura y consistencia básica de entradas del período mensual.
     """
-    report = inspect_inputs(periodo=periodo, root=root, compute_hash=hash_archivos)
+    report = inspect_inputs(
+        periodo=periodo,
+        root=root,
+        compute_hash=hash_archivos,
+    )
     render_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-fr")
+def construir_bronze_fr(
+    semestre: str = typer.Option(
+        ...,
+        "--semestre",
+        "-s",
+        help="Semestre en formato YYYYSN. Ejemplo: 2026S1.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet bronze si ya existe.",
+    ),
+) -> None:
+    """
+    Construye la capa bronze semestral de Factores de Referenciación.
+    """
+    report = build_bronze_factores_referenciacion(
+        semestre=semestre,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_bronze_fr_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-mappings")
+def construir_bronze_mappings(
+    semestre: str = typer.Option(
+        ...,
+        "--semestre",
+        "-s",
+        help="Semestre en formato YYYYSN. Ejemplo: 2026S1.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe los Parquet bronze de mappings si ya existen.",
+    ),
+) -> None:
+    """
+    Construye la capa bronze semestral de mappings operativos.
+    """
+    report = build_bronze_mappings(
+        semestre=semestre,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_bronze_mappings_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-contratos")
+def construir_bronze_contratos(
+    anio: int = typer.Option(
+        ...,
+        "--anio",
+        "-a",
+        help="Año del archivo anual de contratos regulados. Ejemplo: 2026.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet bronze si ya existe.",
+    ),
+) -> None:
+    """
+    Construye la capa bronze anual de contratos regulados.
+    """
+    report = build_bronze_contratos_regulados(
+        anio=anio,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_bronze_contratos_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-fp")
+def construir_bronze_fp(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet bronze si ya existe.",
+    ),
+) -> None:
+    """
+    Construye la capa bronze mensual de factores de pérdida de energía.
+    """
+    report = build_bronze_factores_perdida(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_bronze_factores_perdida_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-cmg")
+def construir_bronze_cmg(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet bronze si ya existe.",
+    ),
+) -> None:
+    """
+    Construye la capa bronze mensual de costos marginales quinceminutales.
+    """
+    report = build_bronze_cmg(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_bronze_cmg_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-balance")
+def construir_bronze_balance(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet bronze si ya existe.",
+    ),
+    hash_archivos: bool = typer.Option(
+        False,
+        "--hash-archivos",
+        help=(
+            "Calcula SHA-256 de los CSV fuente. "
+            "No se recomienda por defecto porque cada archivo puede pesar varios GB."
+        ),
+    ),
+) -> None:
+    """
+    Construye la capa bronze mensual del balance valorizado regulado.
+    """
+    report = build_bronze_balance_valorizado(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+        compute_hash=hash_archivos,
+    )
+    render_bronze_balance_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-periodo")
+def construir_bronze_periodo(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe los Parquet bronze existentes.",
+    ),
+    hash_archivos: bool = typer.Option(
+        False,
+        "--hash-archivos",
+        help=(
+            "Calcula SHA-256 de archivos fuente pesados cuando el builder lo soporte. "
+            "No se recomienda por defecto para archivos de varios GB."
+        ),
+    ),
+    continuar_si_falla: bool = typer.Option(
+        False,
+        "--continuar-si-falla",
+        help=(
+            "Continúa ejecutando los siguientes pasos aunque un paso anterior falle. "
+            "Por defecto se detiene ante el primer error crítico."
+        ),
+    ),
+) -> None:
+    """
+    Ejecuta el orquestador completo de la capa bronze para un período mensual.
+
+    Orden de ejecución:
+    1. contratos regulados anuales
+    2. factores de referenciación semestrales
+    3. mappings semestrales
+    4. factores de pérdida mensuales
+    5. costos marginales mensuales
+    6. balance valorizado regulado mensual
+    """
+    report = build_bronze_periodo(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+        compute_hash=hash_archivos,
+        fail_fast=not continuar_si_falla,
+    )
+    render_bronze_periodo_report(report)
 
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
