@@ -18,6 +18,10 @@ from diferencias_compra.bronze.cmg import (
     build_bronze_cmg,
     render_bronze_cmg_report,
 )
+from diferencias_compra.bronze.contract_mappings import (
+    build_bronze_contract_mappings,
+    render_bronze_contract_mappings_report,
+)
 from diferencias_compra.bronze.contratos import (
     build_bronze_contratos_regulados,
     render_bronze_contratos_report,
@@ -78,6 +82,56 @@ def inspeccionar_entradas(
         compute_hash=hash_archivos,
     )
     render_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-contract-mappings")
+def construir_bronze_contract_mappings(
+    anio: int = typer.Option(
+        ...,
+        "--anio",
+        "-a",
+        help="Año de los diccionarios anuales de contratos. Ejemplo: 2026.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe los Parquet bronze de diccionarios de contratos si ya existen.",
+    ),
+    hash_archivos: bool = typer.Option(
+        False,
+        "--hash-archivos",
+        help=(
+            "Calcula SHA-256 de los CSV fuente de diccionarios. "
+            "Para estos archivos livianos puede usarse en corridas oficiales."
+        ),
+    ),
+) -> None:
+    """
+    Construye la capa bronze anual de diccionarios maestros de contratos.
+
+    Incluye:
+    - suministrador actual informado a suministrador estandarizado;
+    - distribuidora de contrato a grupo balance base;
+    - excepciones por distribuidora y licitación para grupo balance override.
+
+    Esta etapa solo valida y persiste los diccionarios en Parquet.
+    La aplicación de estos diccionarios sobre contratos corresponde a silver.
+    """
+    report = build_bronze_contract_mappings(
+        anio=anio,
+        root=root,
+        overwrite=overwrite,
+        compute_hash=hash_archivos,
+    )
+    render_bronze_contract_mappings_report(report)
 
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
@@ -328,13 +382,14 @@ def construir_bronze_periodo(
     """
     Ejecuta el orquestador completo de la capa bronze para un período mensual.
 
-    Orden de ejecución:
-    1. contratos regulados anuales
-    2. factores de referenciación semestrales
-    3. mappings semestrales
-    4. factores de pérdida mensuales
-    5. costos marginales mensuales
-    6. balance valorizado regulado mensual
+    Orden de ejecución esperado:
+    1. diccionarios anuales de contratos;
+    2. contratos regulados anuales;
+    3. factores de referenciación semestrales;
+    4. mappings semestrales;
+    5. factores de pérdida mensuales;
+    6. costos marginales mensuales;
+    7. balance valorizado regulado mensual.
     """
     report = build_bronze_periodo(
         periodo=periodo,
