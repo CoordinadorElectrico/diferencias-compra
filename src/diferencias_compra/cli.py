@@ -10,6 +10,10 @@ from diferencias_compra.bronze.balance import (
     build_bronze_balance_valorizado,
     render_bronze_balance_report,
 )
+from diferencias_compra.bronze.builder import (
+    build_bronze_periodo,
+    render_bronze_periodo_report,
+)
 from diferencias_compra.bronze.cmg import (
     build_bronze_cmg,
     render_bronze_cmg_report,
@@ -281,6 +285,65 @@ def construir_bronze_balance(
         compute_hash=hash_archivos,
     )
     render_bronze_balance_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("construir-bronze-periodo")
+def construir_bronze_periodo(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe los Parquet bronze existentes.",
+    ),
+    hash_archivos: bool = typer.Option(
+        False,
+        "--hash-archivos",
+        help=(
+            "Calcula SHA-256 de archivos fuente pesados cuando el builder lo soporte. "
+            "No se recomienda por defecto para archivos de varios GB."
+        ),
+    ),
+    continuar_si_falla: bool = typer.Option(
+        False,
+        "--continuar-si-falla",
+        help=(
+            "Continúa ejecutando los siguientes pasos aunque un paso anterior falle. "
+            "Por defecto se detiene ante el primer error crítico."
+        ),
+    ),
+) -> None:
+    """
+    Ejecuta el orquestador completo de la capa bronze para un período mensual.
+
+    Orden de ejecución:
+    1. contratos regulados anuales
+    2. factores de referenciación semestrales
+    3. mappings semestrales
+    4. factores de pérdida mensuales
+    5. costos marginales mensuales
+    6. balance valorizado regulado mensual
+    """
+    report = build_bronze_periodo(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+        compute_hash=hash_archivos,
+        fail_fast=not continuar_si_falla,
+    )
+    render_bronze_periodo_report(report)
 
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
