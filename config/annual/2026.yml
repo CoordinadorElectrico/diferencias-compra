@@ -7,6 +7,15 @@ inputs:
     fila_encabezados: 2
     fila_inicio_datos: 3
 
+mappings_contratos:
+    suministrador_actual_estandarizado: "config/mappings/annual/2026_suministrador_actual_estandarizado.csv"
+    distribuidora_grupo_balance_base: "config/mappings/annual/2026_distribuidora_grupo_balance_base.csv"
+    distribuidora_licitacion_grupo_balance_override: "config/mappings/annual/2026_distribuidora_licitacion_grupo_balance_override.csv"  
+
+
 outputs:
   bronze:
     contratos_regulados: "data/bronze/annual/2026/contratos_regulados_raw.parquet"
+    suministrador_actual_estandarizado: "data/bronze/annual/2026/suministrador_actual_estandarizado.parquet"
+    distribuidora_grupo_balance_base: "data/bronze/annual/2026/distribuidora_grupo_balance_base.parquet"
+    distribuidora_licitacion_grupo_balance_override: "data/bronze/annual/2026/distribuidora_licitacion_grupo_balance_override.parquet"

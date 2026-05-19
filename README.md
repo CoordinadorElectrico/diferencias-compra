@@ -1,789 +1,552 @@
-# Automatización del Cálculo de Diferencias por Compra
+# Diferencias por Compra
 
-Documentación técnica, metodológica y operativa para la ejecución mensual, trazable, auditable y reproducible del cálculo de **Diferencias por Compra** asociado a retiros regulados en zonas de distribución.
+Automatización técnica, trazable y auditable para procesar insumos, preparar datos y ejecutar el cálculo mensual de Diferencias por Compra asociado a retiros regulados en distribución.
 
-La presente automatización fue diseñada para respaldar un proceso de cálculo mensual de alto estándar, permitiendo que los resultados puedan ser revisados de manera transparente por equipos internos, empresas coordinadas, instituciones revisoras y otros usuarios técnicos autorizados.
-
-El diseño considera insumos oficiales o autorizados, transformación controlada de datos, validaciones de integridad, cálculo reproducible, reportes ejecutivos, reportes de auditoría y consolidación histórica multimensual.
+El proyecto está diseñado para transformar archivos mensuales, semestrales y anuales en capas de datos controladas, permitiendo construir un flujo reproducible desde insumos originales hasta resultados finales, reportes y evidencia de ejecución.
 
 ---
 
 ## 1. Propósito
 
-El propósito de esta automatización es estructurar, ejecutar y documentar el cálculo mensual de **Diferencias por Compra** de manera eficiente, profesional, trazable y replicable.
+El propósito de este repositorio es desarrollar una automatización profesional para el cálculo mensual de Diferencias por Compra, manteniendo trazabilidad completa entre:
 
-La automatización permite pasar desde un conjunto de archivos mensuales, semestrales y anuales hacia resultados finales consolidados, manteniendo evidencia completa de cada etapa del proceso.
+- archivos fuente;
+- configuraciones utilizadas;
+- diccionarios maestros;
+- transformaciones aplicadas;
+- validaciones ejecutadas;
+- resultados intermedios;
+- resultados finales;
+- evidencia de ejecución.
 
-La solución permite:
-
-* Ejecutar el cálculo mensual de Diferencias por Compra.
-* Procesar períodos individuales en forma controlada.
-* Ejecutar períodos sucesivos de manera sistemática.
-* Reprocesar meses históricos cuando corresponda.
-* Consolidar resultados mensuales para análisis anual y multianual.
-* Mantener trazabilidad completa de archivos, parámetros, versiones, validaciones y resultados.
-* Generar reportes ejecutivos y técnicos para revisión.
-* Exportar resultados en formatos abiertos y auditables.
-* Detectar inconsistencias antes de utilizar o publicar resultados.
-* Facilitar la revisión por empresas coordinadas, organismos técnicos, equipos internos u otros interesados autorizados.
+El proyecto busca reducir trabajo manual, disminuir riesgo operativo, mejorar auditabilidad y dejar una base técnica sólida para reprocesar períodos históricos o ejecutar nuevos meses de forma sistemática.
 
 ---
 
-## 2. Contexto del cálculo
+## 2. Alcance del proyecto
 
-El cálculo de Diferencias por Compra requiere valorizar retiros regulados en dos niveles:
+La automatización considera los siguientes grupos de insumos:
 
-1. **Punto de Retiro**, utilizando la valorización proveniente del balance valorizado mensual.
-2. **Punto de Compra**, utilizando factores de referenciación, factores de pérdida y costos marginales en nudos nacionales.
+- balance valorizado de distribución;
+- costos marginales quinceminutales;
+- factores de pérdida mensuales;
+- factores de referenciación semestrales;
+- contratos regulados anuales;
+- diccionarios maestros de suministradores, distribuidoras, barras, nudos y grupos de balance.
 
-La diferencia entre ambas valorizaciones constituye el resultado económico que debe ser determinado, revisado y reportado bajo criterios consistentes y auditables.
-
-El cálculo se realiza a nivel quinceminutal y posteriormente se agrega por distintas dimensiones relevantes, tales como contrato, distribuidora, suministrador, sistema, barra de retiro, nudo nacional y clave.
-
----
-
-## 3. Objetivos de calidad
-
-La automatización fue diseñada bajo los siguientes objetivos de calidad:
-
-### 3.1 Trazabilidad
-
-Cada resultado debe poder explicarse desde los archivos originales utilizados en la ejecución.
-
-Para cada corrida se registra:
-
-* Período calculado.
-* Identificador único de ejecución.
-* Fecha y hora de ejecución.
-* Archivos fuente utilizados.
-* Hash SHA-256 de cada archivo fuente.
-* Tamaño de cada archivo fuente.
-* Parámetros de cálculo.
-* Versión del código.
-* Versión de Python.
-* Validaciones ejecutadas.
-* Errores críticos.
-* Advertencias.
-* Resultados generados.
-
-### 3.2 Reproducibilidad
-
-Una ejecución debe poder repetirse con los mismos archivos, parámetros y versión de código, obteniendo los mismos resultados dentro de tolerancias numéricas definidas.
-
-### 3.3 Auditabilidad
-
-La automatización debe permitir responder con claridad preguntas como:
-
-* ¿Qué archivos fueron usados?
-* ¿Qué versión de cada archivo fue considerada?
-* ¿Qué barras fueron utilizadas?
-* ¿Qué barras no tuvieron mapeo?
-* ¿Qué factores de referenciación fueron aplicados?
-* ¿Qué factores de pérdida fueron usados?
-* ¿Qué costos marginales fueron utilizados?
-* ¿Qué prorratas contractuales fueron aplicadas?
-* ¿La energía fue completamente repartida?
-* ¿La valorización fue completamente repartida?
-* ¿Qué registros explican las mayores diferencias?
-* ¿Qué advertencias deben revisarse antes de publicar resultados?
-
-### 3.4 Separación de etapas
-
-Los archivos oficiales, los datos transformados, los datos validados, los resultados finales y la evidencia de ejecución se almacenan en ubicaciones distintas.
-
-Esta separación permite revisar cada etapa sin confundir fuente, transformación, cálculo y publicación.
-
-### 3.5 Replicabilidad externa
-
-La estructura permite que un tercero autorizado pueda revisar la lógica, los insumos, los resultados intermedios, las validaciones y los reportes sin depender de pasos manuales no documentados.
-
----
-
-## 4. Decisiones técnicas principales
-
-Las siguientes decisiones forman parte del diseño base de la automatización.
-
-| Componente                          | Decisión adoptada    |
-| ----------------------------------- | -------------------- |
-| Nombre del repositorio/carpeta raíz | `diferencias-compra` |
-| Paquete Python                      | `diferencias_compra` |
-| Comando de consola                  | `difcompra`          |
-| Lenguaje                            | Python 3.12          |
-| Ingesta y transformación eficiente  | Polars               |
-| Motor analítico local               | DuckDB               |
-| Formato técnico interno             | Parquet              |
-| Configuración                       | YAML validado        |
-| Reportes tabulares                  | Excel `.xlsx`        |
-| Dashboard visual                    | HTML                 |
-| Exportaciones técnicas              | CSV y Parquet        |
-| Evidencia por ejecución             | Carpeta `runs/`      |
-| Consolidado histórico               | Carpeta `warehouse/` |
-| Calidad de código                   | Ruff, pytest, mypy   |
-
-La combinación **Python + Polars + DuckDB + Parquet** permite procesar archivos grandes, mantener portabilidad, ejecutar consultas analíticas eficientes y generar resultados reproducibles sin depender obligatoriamente de un servidor de base de datos externo.
-
----
-
-## 5. Arquitectura general
-
-La arquitectura se basa en una separación por capas:
+El flujo de datos está organizado en capas:
 
 ```text
-Archivos oficiales o autorizados
-        ↓
 data/raw
-        ↓
+    ↓
 data/bronze
-        ↓
+    ↓
 data/silver
-        ↓
+    ↓
 data/gold
-        ↓
+    ↓
 runs
-        ↓
+    ↓
 warehouse
-```
+````
 
-Resumen conceptual:
-
-| Capa        | Propósito                                                    |
-| ----------- | ------------------------------------------------------------ |
-| `raw`       | Conserva archivos fuente intactos.                           |
-| `bronze`    | Convierte archivos fuente a formato técnico eficiente.       |
-| `silver`    | Contiene datos limpios, normalizados, cruzables y validados. |
-| `gold`      | Contiene resultados finales y tablas de auditoría.           |
-| `runs`      | Conserva evidencia completa de cada ejecución.               |
-| `warehouse` | Consolida resultados aprobados para análisis histórico.      |
-
-La unidad mínima de cálculo es el período mensual en formato `YYYYMM`.
-
-Ejemplos:
-
-```text
-202601
-202602
-202603
-202604
-202605
-202606
-202607
-202608
-202609
-202610
-202611
-202612
-202701
-```
+Actualmente el desarrollo tiene implementada la **capa bronze**, cuyo objetivo es leer insumos controlados, validar estructura mínima, generar Parquet y dejar evidencia técnica de ejecución.
 
 ---
 
-## 6. Estructura completa de carpetas
+## 3. Estado actual del desarrollo
+
+Estado actual:
+
+```text
+Capa bronze: implementada y probada.
+Capa silver: siguiente etapa de desarrollo.
+Capa gold: pendiente.
+Reportes finales: pendientes.
+Warehouse histórico: pendiente.
+```
+
+La capa bronze ya incluye builders especializados para:
+
+* diccionarios anuales de contratos;
+* contratos regulados anuales;
+* factores de referenciación semestrales;
+* mappings semestrales;
+* factores de pérdida mensuales;
+* costos marginales mensuales;
+* balance valorizado regulado mensual;
+* orquestador completo de bronze por período.
+
+---
+
+## 4. Principios de diseño
+
+El proyecto sigue los siguientes principios:
+
+### 4.1 Trazabilidad
+
+Cada salida técnica debe poder explicarse a partir de sus insumos originales o controlados.
+
+La automatización registra:
+
+* período;
+* año;
+* semestre;
+* `run_id`;
+* rutas de entrada;
+* rutas de salida;
+* tamaño de archivos;
+* validaciones;
+* errores críticos;
+* advertencias;
+* registros procesados;
+* manifests JSON;
+* logs de ejecución.
+
+### 4.2 Separación de responsabilidades
+
+Cada capa tiene una responsabilidad específica.
+
+```text
+raw:
+    conserva archivos fuente intactos.
+
+config:
+    conserva parámetros y diccionarios maestros versionados.
+
+bronze:
+    convierte insumos a Parquet, valida estructura y agrega trazabilidad.
+
+silver:
+    aplicará reglas de negocio, cruces, estandarizaciones y llaves de cálculo.
+
+gold:
+    contendrá resultados finales, auditorías y agregaciones.
+
+runs:
+    conserva evidencia de ejecución.
+
+warehouse:
+    consolidará resultados aprobados.
+```
+
+### 4.3 No alteración de fuentes
+
+Los archivos ubicados en `data/raw` no deben modificarse manualmente después de incorporarse al proyecto.
+
+Los diccionarios en `config/mappings` sí son archivos maestros controlados y versionados en Git.
+
+### 4.4 Cálculo reproducible
+
+Cada ejecución debe poder repetirse con los mismos insumos, configuración y versión de código.
+
+### 4.5 Validación temprana
+
+El proyecto debe detectar errores de estructura, columnas faltantes, duplicados, valores vacíos y problemas de consistencia antes de ejecutar cálculos económicos.
+
+---
+
+## 5. Stack técnico
+
+| Componente              | Decisión             |
+| ----------------------- | -------------------- |
+| Lenguaje                | Python 3.12          |
+| CLI                     | Typer                |
+| Tablas grandes          | Polars               |
+| Formato técnico interno | Parquet              |
+| Configuración           | YAML                 |
+| Diccionarios maestros   | CSV versionados      |
+| Logs y manifests        | JSON / LOG           |
+| Calidad de código       | Ruff, mypy, pytest   |
+| Paquete Python          | `diferencias_compra` |
+| Comando CLI             | `difcompra`          |
+
+---
+
+## 6. Estructura principal del repositorio
 
 ```text
 diferencias-compra/
 │
 ├─ README.md
 ├─ pyproject.toml
-├─ uv.lock
 ├─ requirements.txt
 ├─ .gitignore
-├─ .env.example
 │
 ├─ config/
 │  ├─ base.yml
 │  ├─ periods/
-│  │  ├─ 202601.yml
-│  │  ├─ 202602.yml
-│  │  ├─ 202603.yml
-│  │  ├─ 202604.yml
-│  │  ├─ 202605.yml
-│  │  ├─ 202606.yml
-│  │  ├─ 202607.yml
-│  │  ├─ 202608.yml
-│  │  ├─ 202609.yml
-│  │  ├─ 202610.yml
-│  │  ├─ 202611.yml
-│  │  ├─ 202612.yml
-│  │  └─ 202701.yml
-│  │
-│  ├─ batches/
-│  │  ├─ batch_2026_mensual.yml
-│  │  ├─ batch_2026_anual.yml
-│  │  ├─ batch_2027_mensual.yml
-│  │  └─ batch_historico.yml
-│  │
-│  ├─ schemas/
-│  │  ├─ balance_valorizado.yml
-│  │  ├─ cmg.yml
-│  │  ├─ factores_referenciacion.yml
-│  │  ├─ factores_perdida.yml
-│  │  ├─ contratos_regulados.yml
-│  │  ├─ mapa_barras_retiro.yml
-│  │  └─ mapa_nudos_cmg.yml
-│  │
+│  │  └─ 202601.yml
+│  ├─ semesters/
+│  │  └─ 2026S1.yml
+│  ├─ annual/
+│  │  └─ 2026.yml
 │  └─ mappings/
-│     ├─ 2026S1_barra_balance_a_punto_retiro_cne.csv
-│     ├─ 2026S1_nudo_nacional_a_barra_cmg.csv
-│     ├─ 2026S1_sistemas_zonales.csv
-│     ├─ 2026S2_barra_balance_a_punto_retiro_cne.csv
-│     ├─ 2026S2_nudo_nacional_a_barra_cmg.csv
-│     ├─ 2026S2_sistemas_zonales.csv
-│     ├─ 2027S1_barra_balance_a_punto_retiro_cne.csv
-│     ├─ 2027S1_nudo_nacional_a_barra_cmg.csv
-│     └─ 2027S1_sistemas_zonales.csv
+│     ├─ annual/
+│     │  ├─ 2026_suministrador_actual_estandarizado.csv
+│     │  ├─ 2026_distribuidora_grupo_balance_base.csv
+│     │  └─ 2026_distribuidora_licitacion_grupo_balance_override.csv
+│     ├─ 2026S1_barra_balance_a_punto_retiro_armo.csv
+│     └─ 2026S1_nudo_nacional_a_barra_cmg.csv
 │
 ├─ data/
 │  ├─ raw/
 │  │  ├─ monthly/
-│  │  │  ├─ 2026/
-│  │  │  │  ├─ 202601/
-│  │  │  │  │  ├─ balance_valorizado/
-│  │  │  │  │  ├─ factores_perdida/
-│  │  │  │  │  └─ cmg/
-│  │  │  │  ├─ 202602/
-│  │  │  │  │  ├─ balance_valorizado/
-│  │  │  │  │  ├─ factores_perdida/
-│  │  │  │  │  └─ cmg/
-│  │  │  │  ├─ 202603/
-│  │  │  │  ├─ 202604/
-│  │  │  │  ├─ 202605/
-│  │  │  │  ├─ 202606/
-│  │  │  │  ├─ 202607/
-│  │  │  │  ├─ 202608/
-│  │  │  │  ├─ 202609/
-│  │  │  │  ├─ 202610/
-│  │  │  │  ├─ 202611/
-│  │  │  │  └─ 202612/
-│  │  │  │
-│  │  │  └─ 2027/
-│  │  │     └─ 202701/
-│  │  │        ├─ balance_valorizado/
-│  │  │        ├─ factores_perdida/
-│  │  │        └─ cmg/
-│  │  │
 │  │  ├─ semestral/
-│  │  │  ├─ 2026S1/
-│  │  │  │  └─ factores_referenciacion/
-│  │  │  ├─ 2026S2/
-│  │  │  │  └─ factores_referenciacion/
-│  │  │  └─ 2027S1/
-│  │  │     └─ factores_referenciacion/
-│  │  │
-│  │  ├─ annual/
-│  │  │  ├─ 2026/
-│  │  │  │  └─ contratos_regulados/
-│  │  │  └─ 2027/
-│  │  │     └─ contratos_regulados/
-│  │  │
-│  │  └─ reference/
-│  │     └─ diccionarios/
-│  │
+│  │  └─ annual/
 │  ├─ bronze/
-│  │  ├─ monthly/
-│  │  ├─ semestral/
-│  │  └─ annual/
-│  │
 │  ├─ silver/
-│  │  ├─ monthly/
-│  │  ├─ semestral/
-│  │  └─ annual/
-│  │
 │  └─ gold/
-│     └─ monthly/
-│        ├─ 2026/
-│        │  ├─ 202601/
-│        │  ├─ 202602/
-│        │  ├─ 202603/
-│        │  ├─ 202604/
-│        │  ├─ 202605/
-│        │  ├─ 202606/
-│        │  ├─ 202607/
-│        │  ├─ 202608/
-│        │  ├─ 202609/
-│        │  ├─ 202610/
-│        │  ├─ 202611/
-│        │  └─ 202612/
-│        └─ 2027/
-│           └─ 202701/
 │
 ├─ runs/
-│  ├─ 2026/
-│  │  ├─ 202601/
-│  │  │  └─ run_YYYYMMDD_HHMMSS/
-│  │  │     ├─ db/
-│  │  │     ├─ logs/
-│  │  │     ├─ manifest/
-│  │  │     ├─ reports/
-│  │  │     └─ exports/
-│  │  ├─ 202602/
-│  │  │  └─ run_YYYYMMDD_HHMMSS/
-│  │  ├─ 202603/
-│  │  │  └─ run_YYYYMMDD_HHMMSS/
-│  │  ├─ 202604/
-│  │  ├─ 202605/
-│  │  ├─ 202606/
-│  │  ├─ 202607/
-│  │  ├─ 202608/
-│  │  ├─ 202609/
-│  │  ├─ 202610/
-│  │  ├─ 202611/
-│  │  └─ 202612/
-│  │
-│  └─ 2027/
-│     └─ 202701/
-│        └─ run_YYYYMMDD_HHMMSS/
 │
 ├─ warehouse/
-│  ├─ diferencias_compra_historico.duckdb
-│  ├─ catalogo_ejecuciones.csv
-│  └─ resultados_historicos.parquet
 │
 ├─ src/
 │  └─ diferencias_compra/
-│     ├─ __init__.py
 │     ├─ cli.py
 │     ├─ config.py
-│     ├─ constants.py
-│     ├─ exceptions.py
-│     │
-│     ├─ io/
-│     │  ├─ hashing.py
-│     │  ├─ paths.py
-│     │  ├─ readers.py
-│     │  └─ writers.py
-│     │
-│     ├─ normalize/
-│     │  ├─ balance_valorizado.py
-│     │  ├─ factores_referenciacion.py
-│     │  ├─ factores_perdida.py
-│     │  ├─ cmg.py
-│     │  ├─ contratos_regulados.py
-│     │  └─ mappings.py
-│     │
-│     ├─ engine/
-│     │  ├─ duckdb_connection.py
-│     │  ├─ pipeline.py
-│     │  └─ sql/
-│     │     ├─ 01_crear_esquemas.sql
-│     │     ├─ 02_cargar_silver.sql
-│     │     ├─ 03_calcular_retiros_base.sql
-│     │     ├─ 04_calcular_punto_compra.sql
-│     │     ├─ 05_aplicar_prorratas.sql
-│     │     ├─ 06_generar_resultados.sql
-│     │     └─ 07_generar_auditorias.sql
-│     │
 │     ├─ audit/
-│     │  ├─ checks_balance.py
-│     │  ├─ checks_fr.py
-│     │  ├─ checks_fp.py
-│     │  ├─ checks_cmg.py
-│     │  ├─ checks_contratos.py
-│     │  ├─ checks_resultados.py
-│     │  └─ summary.py
-│     │
-│     └─ reports/
-│        ├─ excel_ejecutivo.py
-│        ├─ excel_auditoria.py
-│        ├─ dashboard_html.py
-│        └─ manifest.py
+│     ├─ bronze/
+│     │  ├─ balance.py
+│     │  ├─ builder.py
+│     │  ├─ cmg.py
+│     │  ├─ contract_mappings.py
+│     │  ├─ contratos.py
+│     │  ├─ factores_perdida.py
+│     │  ├─ factores_referenciacion.py
+│     │  └─ mappings.py
+│     └─ io/
+│        ├─ hashing.py
+│        └─ paths.py
 │
 └─ tests/
-   ├─ test_balance_valorizado.py
-   ├─ test_factores_referenciacion.py
-   ├─ test_factores_perdida.py
-   ├─ test_cmg.py
-   ├─ test_contratos_regulados.py
-   ├─ test_signos.py
-   ├─ test_prorratas.py
-   └─ test_cuadres.py
 ```
 
 ---
 
-## 7. Descripción detallada de carpetas
+## 7. Configuración
 
-### 7.1 `config/`
+La configuración se divide por alcance temporal.
 
-Contiene la configuración declarativa de la automatización.
+### 7.1 Configuración base
 
-Esta carpeta permite ejecutar distintos meses sin modificar código fuente. Las rutas, parámetros, tolerancias, esquemas y diccionarios se administran mediante archivos de configuración.
-
-#### `config/base.yml`
-
-Contiene parámetros generales aplicables a todas las ejecuciones.
-
-Ejemplos:
-
-* Directorios base.
-* Zona horaria.
-* Política de signos.
-* Tolerancias por defecto.
-* Configuración de logs.
-* Configuración de reportes.
-* Parámetros generales de validación.
-
-#### `config/periods/`
-
-Contiene un archivo YAML por cada período mensual.
-
-Ejemplos:
+Archivo:
 
 ```text
-202601.yml
-202602.yml
-202603.yml
-202604.yml
-202605.yml
-202606.yml
-202607.yml
-202608.yml
-202609.yml
-202610.yml
-202611.yml
-202612.yml
-202701.yml
+config/base.yml
 ```
 
-Cada archivo mensual indica:
+Contiene parámetros generales del proyecto, tales como:
 
-* Período.
-* Año.
-* Mes.
-* Semestre aplicable.
-* Rutas de balances valorizados.
-* Ruta de factores de pérdida.
-* Ruta de costos marginales.
-* Año contractual aplicable.
-* Diccionarios vigentes.
-* Tolerancias particulares, si corresponde.
+* proceso;
+* zona horaria;
+* separador CSV;
+* codificación esperada;
+* sistemas válidos;
+* política de signos;
+* tolerancias generales.
 
-#### `config/batches/`
+### 7.2 Configuración mensual
 
-Contiene configuraciones para ejecución sistemática de períodos.
-
-Ejemplos:
+Archivo ejemplo:
 
 ```text
-batch_2026_mensual.yml
-batch_2026_anual.yml
-batch_2027_mensual.yml
-batch_historico.yml
+config/periods/202601.yml
 ```
 
-Estos archivos permiten ejecutar secuencias mensuales, anuales o históricas de manera ordenada.
+Define los insumos mensuales del período:
 
-#### `config/schemas/`
+* balance valorizado Norte Distribución;
+* balance valorizado Sur Distribución;
+* costos marginales;
+* factores de pérdida;
+* semestre de factores de referenciación;
+* año de contratos regulados;
+* mappings aplicables.
 
-Contiene la definición esperada de columnas y tipos de datos para cada insumo.
+### 7.3 Configuración semestral
 
-Permite detectar tempranamente cambios de estructura en archivos de entrada.
+Archivo ejemplo:
 
-#### `config/mappings/`
+```text
+config/semesters/2026S1.yml
+```
 
-Contiene diccionarios y tablas maestras necesarias para los cruces.
+Define insumos y salidas asociadas al semestre:
 
-Principales diccionarios:
+* archivo de factores de referenciación;
+* mapping de barra de balance a punto de retiro;
+* mapping de nudo nacional a barra CMg;
+* salidas bronze semestrales.
 
-* Barra del balance a punto de retiro CNE.
-* Nudo nacional a barra de costo marginal.
-* Sistemas zonales.
+### 7.4 Configuración anual
+
+Archivo ejemplo:
+
+```text
+config/annual/2026.yml
+```
+
+Define:
+
+* archivo anual de contratos regulados;
+* hoja útil del Excel;
+* fila de encabezados;
+* fila inicial de datos;
+* diccionarios anuales de contratos;
+* salidas bronze anuales.
 
 ---
 
-### 7.2 `data/raw/`
+## 8. Diccionarios maestros
+
+Los diccionarios maestros controlados se almacenan en:
+
+```text
+config/mappings/
+```
+
+Estos archivos sí deben versionarse en Git, porque representan reglas controladas del proceso.
+
+### 8.1 Diccionario de suministrador actual
+
+Archivo:
+
+```text
+config/mappings/annual/2026_suministrador_actual_estandarizado.csv
+```
+
+Objetivo:
+
+Traducir el valor informado por las distribuidoras en el campo `SUMINISTRADOR ACTUAL` hacia un coordinado estandarizado.
+
+Columnas esperadas:
+
+```text
+anio
+suministrador_actual_informado
+codigo_coordinado
+razon_social
+RUT
+nombre_corto
+```
+
+El campo `suministrador_actual_informado` conserva la forma informada en el Excel de contratos.
+
+Los campos `codigo_coordinado`, `razon_social`, `RUT` y `nombre_corto` representan la versión estandarizada definida para efectos del proceso.
+
+### 8.2 Diccionario de distribuidora a grupo balance base
+
+Archivo:
+
+```text
+config/mappings/annual/2026_distribuidora_grupo_balance_base.csv
+```
+
+Objetivo:
+
+Traducir el campo `DISTRIBUIDORA` del Excel de contratos hacia el código base utilizado para construir el nexo con el campo `Nombre_Corto` del balance valorizado.
+
+Columnas esperadas:
+
+```text
+anio
+distribuidora_contrato
+grupo_balance_base
+observacion
+```
+
+Ejemplo conceptual:
+
+```text
+CGE DISTRIBUCION → CGED
+ENEL_DISTRIBUCION → CHILECTRA_R
+EMELECTRIC → CGED_EX_EMELECTRIC
+EMETAL → CGED_EX_EMETAL
+```
+
+### 8.3 Diccionario de override por distribuidora y licitación
+
+Archivo:
+
+```text
+config/mappings/annual/2026_distribuidora_licitacion_grupo_balance_override.csv
+```
+
+Objetivo:
+
+Registrar excepciones en las que el grupo de balance no depende solo de la distribuidora, sino también de la licitación.
+
+Columnas esperadas:
+
+```text
+anio
+distribuidora_contrato
+licitacion
+grupo_balance_override
+observacion
+```
+
+Ejemplo conceptual:
+
+```text
+CGE DISTRIBUCION + 2025/02_Z2 → CGED_Z2
+CGE DISTRIBUCION + 2025/02_Z3 → CGED_Z3
+EMELECTRIC + 2025/02_Z2 → CGED_EX_EMELECTRIC_Z2
+EMELECTRIC + 2025/02_Z3 → CGED_EX_EMELECTRIC_Z3
+```
+
+### 8.4 Construcción posterior de `nombre_corto_balance`
+
+La construcción de `nombre_corto_balance` no se realiza en bronze. Corresponde a silver.
+
+Regla conceptual:
+
+```text
+grupo_balance_final =
+    grupo_balance_override si existe coincidencia por distribuidora + licitación
+    grupo_balance_base si no existe override
+
+nombre_corto_balance =
+    "SUM_" + grupo_balance_final + "_" + BLOQUE2
+```
+
+Ejemplo:
+
+```text
+CGE DISTRIBUCION + 2025/02_Z2 + bloque A
+→ SUM_CGED_Z2_A
+```
+
+---
+
+## 9. Sobre la normalización técnica
+
+El proyecto distingue entre:
+
+```text
+valor original
+valor estandarizado
+valor normalizado técnico
+```
+
+El valor original se conserva para auditoría.
+
+El valor estandarizado corresponde al valor maestro definido por el proceso.
+
+El valor normalizado técnico se usa para validaciones y cruces internos.
+
+Ejemplo:
+
+```text
+nombre_corto      = valor controlado escrito en el CSV maestro
+nombre_corto_norm = versión técnica auxiliar para validaciones
+```
+
+La normalización técnica puede aplicar:
+
+* recorte de espacios extremos;
+* homologación de espacios internos;
+* transformación a mayúsculas;
+* reemplazo de espacios por guion bajo en campos tipo código.
+
+Esta normalización no debe entenderse como reemplazo del valor autorizado. En reportes y salidas de negocio se debe usar el campo definido como estandarizado, no necesariamente el campo técnico `*_norm`.
+
+---
+
+## 10. Capas de datos
+
+### 10.1 `data/raw`
 
 Contiene archivos fuente intactos.
 
-Los archivos ubicados en `raw` representan la fuente original utilizada para el cálculo. No deben ser alterados manualmente una vez incorporados a la carpeta.
-
-Cada archivo raw debe quedar registrado en el manifest de ejecución con:
-
-* Ruta.
-* Tamaño.
-* Hash SHA-256.
-* Tipo de insumo.
-* Período, semestre o año asociado.
-
-#### `data/raw/monthly/`
-
-Insumos mensuales.
-
-Incluye, por cada período:
-
-* Balance valorizado Norte Distribución.
-* Balance valorizado Sur Distribución.
-* Factores de pérdida mensuales.
-* Costos marginales mensuales.
-
-#### `data/raw/semestral/`
-
-Insumos semestrales.
-
-Incluye factores de referenciación provenientes de la Armonización Tarifaria.
-
 Ejemplos:
 
 ```text
-2026S1
-2026S2
-2027S1
+data/raw/monthly/2026/202601/balance_valorizado/
+data/raw/monthly/2026/202601/cmg/
+data/raw/monthly/2026/202601/factores_perdida/
+data/raw/semestral/2026S1/factores_referenciacion/
+data/raw/annual/2026/contratos_regulados/
 ```
 
-#### `data/raw/annual/`
-
-Insumos anuales.
-
-Incluye archivos de contratos regulados y Montos Contratados y Facturados.
-
-Ejemplos:
+Regla:
 
 ```text
-2026
-2027
+No modificar manualmente archivos raw después de incorporarlos al proyecto.
 ```
 
-#### `data/raw/reference/`
+### 10.2 `data/bronze`
 
-Contiene insumos de referencia o catálogos auxiliares que no necesariamente tienen periodicidad mensual, semestral o anual.
+Contiene la primera conversión técnica a Parquet.
+
+Bronze puede:
+
+* leer CSV o Excel;
+* validar existencia de archivos;
+* validar encabezados;
+* seleccionar columnas relevantes;
+* convertir tipos básicos;
+* agregar metadatos;
+* generar Parquet;
+* generar manifest;
+* generar logs.
+
+Bronze no debe:
+
+* calcular Diferencias por Compra;
+* aplicar prorratas;
+* aplicar factores de referenciación;
+* aplicar factores de pérdida;
+* cruzar contratos con balance;
+* cambiar signos económicos finales;
+* construir resultados finales;
+* publicar reportes.
+
+### 10.3 `data/silver`
+
+Será la capa siguiente.
+
+Silver deberá:
+
+* aplicar diccionarios maestros;
+* estandarizar contratos;
+* construir `grupo_balance_final`;
+* construir `nombre_corto_balance`;
+* cruzar contratos con balance;
+* cruzar barra de balance con punto de retiro;
+* cruzar punto de retiro con factores de referenciación;
+* cruzar nudo nacional con CMg;
+* preparar la base de cálculo.
+
+### 10.4 `data/gold`
+
+Será la capa de resultados finales.
+
+Gold deberá contener:
+
+* resultados por contrato;
+* resultados por distribuidora;
+* resultados por suministrador;
+* resultados por sistema;
+* resultados por barra de retiro;
+* resultados por nudo nacional;
+* auditorías de cálculo;
+* cuadres finales.
 
 ---
 
-### 7.3 `data/bronze/`
+## 11. Insumos principales
 
-Primera capa técnica procesada.
+### 11.1 Balance valorizado de distribución
 
-En `bronze`, los archivos fuente ya fueron leídos y convertidos a un formato más eficiente, normalmente Parquet. La capa mantiene una relación estrecha con el archivo original, pero con estructura técnica más consistente.
-
-Operaciones permitidas en esta capa:
-
-* Lectura controlada de CSV o Excel.
-* Selección de columnas necesarias.
-* Normalización técnica de nombres de columnas.
-* Conversión básica de tipos de datos.
-* Inclusión de metadatos de origen.
-* Escritura en Parquet.
-
-En esta capa no se ejecuta el cálculo principal de Diferencias por Compra.
-
----
-
-### 7.4 `data/silver/`
-
-Capa de datos limpios, normalizados, validados y cruzables.
-
-En `silver`, los datos ya están preparados para ser utilizados por el motor de cálculo.
-
-Transformaciones relevantes:
-
-* Filtrado de retiros regulados.
-* Normalización de balances valorizados.
-* Transformación de factores de referenciación a formato largo.
-* Validación de suma de factores de referenciación por punto de retiro.
-* Normalización de factores de pérdida.
-* Filtrado de CMg a nudos nacionales requeridos.
-* Normalización de contratos regulados.
-* Cálculo de prorratas por `grupbalance`.
-* Validación de diccionarios de barras y nudos.
-
-Ejemplos de tablas silver:
-
-```text
-balance_regulado_15m.parquet
-cmg_nudos_15m.parquet
-factores_perdida.parquet
-factores_referenciacion_long.parquet
-contratos_regulados_long.parquet
-prorratas_contratos.parquet
-```
-
----
-
-### 7.5 `data/gold/`
-
-Capa de resultados finales y auditorías.
-
-En `gold` se guardan las tablas calculadas que alimentan reportes, exportaciones y consolidación histórica.
-
-Ejemplos:
-
-```text
-resultados_por_contrato.parquet
-resultados_por_sistema.parquet
-resultados_por_distribuidora.parquet
-resultados_por_suministrador.parquet
-resultados_por_barra_retiro.parquet
-resultados_por_nudo_compra.parquet
-resultados_por_clave.parquet
-auditoria_retiros.parquet
-cuadres_generales.parquet
-```
-
-La capa gold representa el resultado técnico calculado del período.
-
----
-
-### 7.6 `runs/`
-
-Contiene la evidencia de cada ejecución.
-
-Cada ejecución genera un identificador único denominado `run_id`.
-
-Formato:
-
-```text
-run_YYYYMMDD_HHMMSS
-```
-
-Ejemplo:
-
-```text
-runs/2026/202603/run_20260511_124500/
-```
-
-Esta estructura permite recalcular un mismo mes varias veces sin sobrescribir evidencia anterior.
-
-Dentro de cada ejecución:
-
-```text
-db/
-logs/
-manifest/
-reports/
-exports/
-```
-
-#### `runs/.../db/`
-
-Contiene la base DuckDB específica de la ejecución.
-
-Ejemplo:
-
-```text
-diferencias_compra_202603_run_20260511_124500.duckdb
-```
-
-Esta base es una cápsula técnica del cálculo ejecutado.
-
-#### `runs/.../logs/`
-
-Contiene la bitácora detallada de ejecución.
-
-Debe registrar:
-
-* Inicio y término.
-* Archivos leídos.
-* Cantidad de filas procesadas.
-* Validaciones ejecutadas.
-* Errores críticos.
-* Advertencias.
-* Tiempos de procesamiento.
-
-#### `runs/.../manifest/`
-
-Contiene el manifest JSON de la ejecución.
-
-El manifest es la cédula técnica de la corrida.
-
-#### `runs/.../reports/`
-
-Contiene reportes de lectura humana:
-
-* Excel ejecutivo.
-* Excel de auditoría.
-* Dashboard HTML.
-
-#### `runs/.../exports/`
-
-Contiene exportaciones abiertas:
-
-* CSV.
-* Parquet.
-
-Estas exportaciones permiten revisar resultados sin depender del Excel.
-
----
-
-### 7.7 `warehouse/`
-
-Contiene el consolidado histórico.
-
-El warehouse no reemplaza las ejecuciones mensuales, sino que consolida resultados aprobados para análisis anual, interanual y multianual.
-
-Elementos principales:
-
-```text
-diferencias_compra_historico.duckdb
-catalogo_ejecuciones.csv
-resultados_historicos.parquet
-```
-
-El warehouse permite analizar:
-
-* Evolución mensual de Diferencias por Compra.
-* Resultados acumulados por sistema.
-* Resultados acumulados por distribuidora.
-* Resultados acumulados por suministrador.
-* Variaciones por barra de retiro.
-* Variaciones por nudo nacional.
-* Meses con comportamiento atípico.
-
----
-
-### 7.8 `src/`
-
-Contiene el código fuente.
-
-La lógica se organiza en módulos especializados:
-
-| Módulo       | Descripción                          |
-| ------------ | ------------------------------------ |
-| `cli.py`     | Comandos de consola.                 |
-| `config.py`  | Carga y validación de configuración. |
-| `io/`        | Lectura, escritura, rutas y hashes.  |
-| `normalize/` | Normalización de insumos.            |
-| `engine/`    | Cálculo principal en DuckDB.         |
-| `audit/`     | Validaciones y controles.            |
-| `reports/`   | Generación de reportes y manifest.   |
-
----
-
-### 7.9 `tests/`
-
-Contiene pruebas automatizadas.
-
-Las pruebas mínimas deben cubrir:
-
-* Lectura de balances valorizados.
-* Filtro de retiros regulados.
-* Transformación de factores de referenciación.
-* Validación de suma de factores de referenciación.
-* Normalización de factores de pérdida.
-* Filtrado de costos marginales.
-* Normalización de contratos regulados.
-* Cálculo de prorratas.
-* Política de signos.
-* Cuadres de energía.
-* Cuadres de valorización.
-
----
-
-## 8. Insumos utilizados
-
-### 8.1 Balance valorizado de distribución
-
-Archivos mensuales esperados:
+Archivos esperados:
 
 ```text
 Medidas_Valorizadas_15min_Norte Distribución.csv
 Medidas_Valorizadas_15min_Sur Distribución.csv
 ```
-
-Características:
-
-* Separador: `;`.
-* Gran tamaño.
-* Datos quinceminutales.
-* Contiene medidas y valorización en punto de retiro.
 
 Columnas relevantes:
 
@@ -793,6 +556,7 @@ tension
 clave
 Cuarto de Hora
 Fecha_Medicion
+descripcion
 medida_3
 Nombre_Corto
 tipo
@@ -800,15 +564,64 @@ CMg[CLP/KWh]
 valorizado_CLP
 ```
 
-El campo `tipo` se utiliza para filtrar retiros regulados.
+En bronze se filtran retiros regulados usando:
 
-Antes de aplicar el filtro, la automatización debe listar todos los valores detectados en `tipo`, con cantidad de registros por valor.
+```text
+tipo == "R"
+```
 
----
+Salida bronze esperada:
 
-### 8.2 Factores de Referenciación
+```text
+data/bronze/monthly/2026/202601/balance_valorizado_regulado_15min.parquet
+```
 
-Insumo semestral asociado al proceso de Armonización Tarifaria.
+### 11.2 Costos marginales
+
+Archivo esperado:
+
+```text
+cmgYYMM_15min_formateado.csv
+```
+
+Ejemplo:
+
+```text
+cmg2601_15min_formateado.csv
+```
+
+Columnas relevantes:
+
+```text
+nombre_barra
+tension
+Cuarto de Hora
+FECHA
+HORA
+MINUTO
+CMg[CLP/KWh]
+nombre_barra_cmg
+```
+
+Salida bronze esperada:
+
+```text
+data/bronze/monthly/2026/202601/cmg_15min.parquet
+```
+
+### 11.3 Factores de pérdida
+
+Insumo mensual.
+
+Salida bronze esperada:
+
+```text
+data/bronze/monthly/2026/202601/factores_perdida_energia.parquet
+```
+
+### 11.4 Factores de referenciación
+
+Insumo semestral proveniente del proceso de Armonización Tarifaria.
 
 Hojas esperadas:
 
@@ -821,1049 +634,505 @@ FR_SistemaE
 FR_SistemaF
 ```
 
-Estructura esperada:
-
-* `Punto de Retiro`: columna B desde fila 3.
-* `Nudo Nacional`: fila 2 desde columna C.
-* Factor: intersección entre punto de retiro y nudo nacional.
-
-Salida normalizada:
+Salida bronze esperada:
 
 ```text
-semestre
-sistema
-punto_retiro_cne
-nudo_nacional
-factor_referenciacion
-archivo_origen
-hoja_origen
-celda_origen
+data/bronze/semestral/2026S1/factores_referenciacion_long.parquet
 ```
 
-Reglas:
+### 11.5 Contratos regulados
 
-* Excluir factores iguales a cero.
-* Validar suma igual a 1 por punto de retiro.
-* Conservar hoja y celda de origen.
-* Validar sistema A-F.
+Insumo anual:
+
+```text
+data/raw/annual/2026/contratos_regulados/Montos-Contratados-y-Facturados-2026.xlsx
+```
+
+Hoja útil:
+
+```text
+Contabilizacion Energia
+```
+
+Salida bronze esperada:
+
+```text
+data/bronze/annual/2026/contratos_regulados_raw.parquet
+```
 
 ---
 
-### 8.3 Factores de pérdida
+## 12. Comandos disponibles
 
-Insumo mensual.
+### 12.1 Ver ayuda general
 
-Estructura normalizada:
-
-```text
-periodo
-sistema
-factor_perdida_energia
-archivo_origen
+```cmd
+difcompra --help
 ```
 
-Debe existir un factor para cada sistema utilizado en el cálculo.
+### 12.2 Inspeccionar entradas
+
+```cmd
+difcompra inspeccionar-entradas --periodo 202601
+```
+
+### 12.3 Construir bronze de diccionarios anuales de contratos
+
+```cmd
+difcompra construir-bronze-contract-mappings --anio 2026 --overwrite
+```
+
+### 12.4 Construir bronze de contratos regulados
+
+```cmd
+difcompra construir-bronze-contratos --anio 2026 --overwrite
+```
+
+### 12.5 Construir bronze de factores de referenciación
+
+```cmd
+difcompra construir-bronze-fr --semestre 2026S1 --overwrite
+```
+
+### 12.6 Construir bronze de mappings semestrales
+
+```cmd
+difcompra construir-bronze-mappings --semestre 2026S1 --overwrite
+```
+
+### 12.7 Construir bronze de factores de pérdida
+
+```cmd
+difcompra construir-bronze-fp --periodo 202601 --overwrite
+```
+
+### 12.8 Construir bronze de costos marginales
+
+```cmd
+difcompra construir-bronze-cmg --periodo 202601 --overwrite
+```
+
+### 12.9 Construir bronze de balance valorizado
+
+```cmd
+difcompra construir-bronze-balance --periodo 202601 --overwrite
+```
+
+### 12.10 Ejecutar orquestador bronze completo
+
+```cmd
+difcompra construir-bronze-periodo --periodo 202601 --overwrite
+```
+
+El orquestador ejecuta, en orden:
+
+```text
+1. contract_mappings
+2. contratos_regulados
+3. factores_referenciacion
+4. mappings
+5. factores_perdida
+6. cmg
+7. balance_valorizado
+```
 
 ---
 
-### 8.4 Costos marginales
+## 13. Hash SHA-256
 
-Archivo mensual esperado:
+El hash SHA-256 permite registrar una huella digital de un archivo fuente.
+
+Sirve para demostrar que un archivo utilizado en una ejecución no cambió posteriormente.
+
+Uso recomendado:
 
 ```text
-cmgYYMM_15min_formateado.csv
+Desarrollo normal:
+    no usar hash.
+
+Cierre oficial o corrida de evidencia:
+    usar hash una vez.
 ```
 
 Ejemplo:
 
-```text
-cmg2603_15min_formateado.csv
+```cmd
+difcompra construir-bronze-periodo --periodo 202601 --overwrite --hash-archivos
 ```
 
-Columnas relevantes:
-
-```text
-nombre_barra
-tension
-CMg[CLP/KWh]
-Cuarto de Hora
-nombre_barra_cmg
-```
-
-Llave temporal interna:
-
-```text
-periodo + cuarto_hora
-```
-
-Llave de barra:
-
-```text
-nombre_barra + tension
-```
-
-El campo `nombre_barra_cmg` se conserva para auditoría, pero no es la llave principal.
+En archivos de varios GB, calcular hash puede demorar más.
 
 ---
 
-### 8.5 Contratos regulados
-
-Insumo anual con información mensual de energía contratada/facturada.
-
-Columnas relevantes:
+## 14. Outputs bronze esperados para 202601
 
 ```text
-DISTRIBUIDORA
-LICITACION
-ADJUDICATARIA
-SUMINISTRADOR ACTUAL
-TIPO BLOQUE
-BLOQUE
-CODIGO_CNE
-VigenciaInicio
-VigenciaFin
-Energía Contratada 2026 [MWh]
-BLOQUE2
-Reconversion
-ene-26
-feb-26
-mar-26
-abr-26
-may-26
-jun-26
-jul-26
-ago-26
-sept-26
-oct-26
-nov-26
-dic-26
-Suministrador Actual2
-GRUPO
-grupbalance
-```
+data/bronze/annual/2026/suministrador_actual_estandarizado.parquet
+data/bronze/annual/2026/distribuidora_grupo_balance_base.parquet
+data/bronze/annual/2026/distribuidora_licitacion_grupo_balance_override.parquet
+data/bronze/annual/2026/contratos_regulados_raw.parquet
 
-Salida normalizada:
+data/bronze/semestral/2026S1/factores_referenciacion_long.parquet
+data/bronze/semestral/2026S1/mapping_barra_balance_a_punto_retiro_armo.parquet
+data/bronze/semestral/2026S1/mapping_nudo_nacional_a_barra_cmg.parquet
 
-```text
-periodo
-distribuidora
-licitacion
-adjudicataria
-suministrador_actual
-suministrador_actual2
-tipo_bloque
-bloque
-codigo_cne
-vigencia_inicio
-vigencia_fin
-energia_contratada_anual_mwh
-energia_mensual_mwh
-grupo
-grupbalance
-prorrata_grupbalance
-```
-
-Regla de prorrata:
-
-```text
-prorrata_grupbalance = energia_mensual_mwh del contrato / suma energia_mensual_mwh del grupbalance
-```
-
-La suma de prorratas por `periodo + grupbalance` debe ser igual a 1 dentro de tolerancia.
-
----
-
-## 9. Diccionarios de cruce
-
-### 9.1 Barra balance a punto retiro CNE
-
-Resuelve el cruce entre el balance valorizado y los factores de referenciación.
-
-Estructura esperada:
-
-```text
-semestre
-nombre_barra_balance
-tension_balance
-punto_retiro_cne
-sistema
-vigente_desde
-vigente_hasta
-observacion
-```
-
-Llave principal:
-
-```text
-nombre_barra_balance + tension_balance
-```
-
-### 9.2 Nudo nacional a barra CMg
-
-Resuelve el cruce entre nudos nacionales y costos marginales.
-
-Estructura esperada:
-
-```text
-semestre
-nudo_nacional
-nombre_barra_cmg
-tension_cmg
-barra_cmg_formateada
-vigente_desde
-vigente_hasta
-observacion
-```
-
-Llave principal para buscar CMg:
-
-```text
-nombre_barra_cmg + tension_cmg
+data/bronze/monthly/2026/202601/factores_perdida_energia.parquet
+data/bronze/monthly/2026/202601/cmg_15min.parquet
+data/bronze/monthly/2026/202601/balance_valorizado_regulado_15min.parquet
 ```
 
 ---
 
-## 10. Política de signos
+## 15. Evidencia de ejecución
 
-La política de signos se define explícitamente para evitar ambigüedad en reportes y auditorías.
+Cada builder genera evidencia en `runs/`.
 
-Los retiros del balance suelen venir con signo negativo. Para efectos de reporte y cálculo interno, se utiliza energía de retiro positiva.
+Ejemplos:
 
 ```text
-medida_3_raw = medida_3 original del balance
-valorizado_clp_raw = valorizado_CLP original del balance
+runs/annual/2026/run_YYYYMMDD_HHMMSS/
+runs/semestral/2026S1/run_YYYYMMDD_HHMMSS/
+runs/2026/202601/run_YYYYMMDD_HHMMSS/
+```
 
+Cada ejecución puede contener:
+
+```text
+manifest/
+logs/
+reports/
+exports/
+```
+
+El orquestador bronze mensual genera un manifest consolidado:
+
+```text
+runs/2026/202601/run_YYYYMMDD_HHMMSS/manifest/bronze_period_builder_202601.json
+```
+
+y un log consolidado:
+
+```text
+runs/2026/202601/run_YYYYMMDD_HHMMSS/logs/bronze_period_builder_202601.log
+```
+
+---
+
+## 16. Archivos que no deben versionarse
+
+No deben subirse a Git:
+
+```text
+data/raw/
+data/bronze/
+data/silver/
+data/gold/
+runs/
+warehouse/
+*.parquet
+*.duckdb
+*.log
+archivos CSV grandes
+archivos Excel fuente
+```
+
+Sí deben versionarse:
+
+```text
+src/
+config/
+tests/
+README.md
+pyproject.toml
+requirements.txt
+.gitignore
+```
+
+Los diccionarios ubicados en `config/mappings/` sí deben versionarse.
+
+---
+
+## 17. Validaciones bronze
+
+Bronze ejecuta validaciones como:
+
+* existencia de archivos;
+* tamaño de archivos;
+* lectura de encabezados;
+* columnas obligatorias;
+* duplicados de llave técnica;
+* campos obligatorios vacíos;
+* valores de año, período o semestre;
+* códigos de grupo balance;
+* consistencia entre diccionario base y override;
+* cantidad de registros procesados;
+* advertencias por valores atípicos.
+
+Errores críticos detienen la ejecución.
+
+Advertencias no detienen la ejecución, pero deben revisarse.
+
+---
+
+## 18. Advertencias frecuentes
+
+### 18.1 CMg igual a cero
+
+Indica que existen registros con costo marginal igual a cero.
+
+Debe revisarse, pero no necesariamente corresponde a error.
+
+### 18.2 CMg negativo
+
+Indica que existen registros con costo marginal negativo.
+
+Debe revisarse técnicamente.
+
+### 18.3 Nombre corto no canónico
+
+Advertencia generada en diccionarios de suministradores cuando el campo `nombre_corto` no viene en formato técnico canónico.
+
+Ejemplo problemático:
+
+```text
+Cox Energy Comercializadora SpA
+```
+
+Ejemplo recomendado:
+
+```text
+COX_ENERGIA
+```
+
+Esta advertencia no altera el valor original. Solo informa que la versión técnica `nombre_corto_norm` difiere del campo original.
+
+---
+
+## 19. Política de signos
+
+La política de signos final será aplicada en silver o gold, no en bronze.
+
+Bronze conserva valores originales, por ejemplo:
+
+```text
+medida_3_raw
+valorizado_clp_raw
+```
+
+La regla conceptual para cálculo posterior será:
+
+```text
 energia_retiro_kwh = -1 * medida_3_raw
 valor_retiro_clp = -1 * valorizado_clp_raw
 ```
 
-Luego:
-
-```text
-energia_compra_kwh = energia_retiro_kwh * factor_referenciacion * factor_perdida
-
-valor_compra_clp = energia_compra_kwh * cmg_compra_clp_kwh
-
-diferencia_compra_clp = valor_retiro_clp - valor_compra_clp
-
-diferencia_unitaria_clp_kwh = diferencia_compra_clp / energia_compra_kwh
-```
-
-Los campos originales se conservan para auditoría.
+Esto permite mantener trazabilidad entre el dato original y la convención de reporte.
 
 ---
 
-## 11. Modelo conceptual del cálculo
+## 20. Modelo conceptual futuro del cálculo
 
-### 11.1 Energía y valorización en punto de retiro
+El cálculo completo se desarrollará después de silver.
 
-Desde el balance valorizado:
-
-```text
-energia_retiro_kwh = -1 * medida_3
-valor_retiro_clp = -1 * valorizado_CLP
-```
-
-### 11.2 Referenciación hacia nudos nacionales
-
-Cada punto de retiro se reparte hacia uno o más nudos nacionales:
+Conceptualmente:
 
 ```text
-energia_referenciada_kwh = energia_retiro_kwh * factor_referenciacion
-```
-
-### 11.3 Aplicación de pérdidas
-
-```text
-energia_compra_kwh = energia_referenciada_kwh * factor_perdida
-```
-
-### 11.4 Valorización en punto de compra
-
-```text
-valor_compra_clp = energia_compra_kwh * cmg_compra_clp_kwh
-```
-
-### 11.5 Diferencia por Compra
-
-```text
-diferencia_compra_clp = valor_retiro_clp - valor_compra_clp
-```
-
-### 11.6 Aplicación de prorrata contractual
-
-```text
-energia_retiro_contrato_kwh = energia_retiro_kwh * prorrata_grupbalance
-valor_retiro_contrato_clp = valor_retiro_clp * prorrata_grupbalance
-energia_compra_contrato_kwh = energia_compra_kwh * prorrata_grupbalance
-valor_compra_contrato_clp = valor_compra_clp * prorrata_grupbalance
-diferencia_contrato_clp = diferencia_compra_clp * prorrata_grupbalance
+balance valorizado regulado
+    ↓
+mapeo barra balance → punto retiro armonización
+    ↓
+factor de referenciación punto retiro → nudo nacional
+    ↓
+factor de pérdida mensual por sistema
+    ↓
+CMg en barra de compra / nudo nacional
+    ↓
+valorización en punto de compra
+    ↓
+diferencia entre valorización de retiro y valorización de compra
+    ↓
+prorrata contractual por grupo balance
+    ↓
+resultado por contrato, distribuidora y suministrador
 ```
 
 ---
 
-## 12. Llaves principales
+## 21. Próxima etapa: capa silver
 
-| Entidad                 | Llave                    |
-| ----------------------- | ------------------------ |
-| Período mensual         | `periodo`                |
-| Intervalo quinceminutal | `periodo + cuarto_hora`  |
-| Barra de balance        | `nombre_barra + tension` |
-| Punto de retiro CNE     | `punto_retiro_cne`       |
-| Sistema                 | `sistema`                |
-| Nudo nacional           | `nudo_nacional`          |
-| Barra CMg               | `nombre_barra + tension` |
-| Prorrata contractual    | `periodo + grupbalance`  |
-| Ejecución               | `periodo + run_id`       |
+La siguiente etapa del proyecto es construir `silver`.
 
----
+Objetivos principales de silver:
 
-## 13. Validaciones críticas
+1. Estandarizar contratos regulados.
+2. Aplicar diccionario de suministradores.
+3. Aplicar diccionario de distribuidora a grupo balance base.
+4. Aplicar override por distribuidora y licitación.
+5. Construir `grupo_balance_final`.
+6. Construir `nombre_corto_balance`.
+7. Cruzar contratos con balance valorizado.
+8. Cruzar balance con puntos de retiro de armonización.
+9. Cruzar factores de referenciación.
+10. Cruzar CMg.
+11. Preparar la base auditable del cálculo.
 
-Las validaciones críticas detienen la ejecución.
-
-El cálculo no debe continuar si se detecta alguno de los siguientes casos:
-
-* Archivo requerido inexistente.
-* Columna obligatoria inexistente.
-* Error de lectura de CSV o Excel.
-* Ausencia de registros regulados para el filtro configurado.
-* Barras reguladas sin mapeo a punto de retiro CNE.
-* Puntos de retiro CNE sin factores de referenciación.
-* Suma de factores de referenciación distinta de 1 fuera de tolerancia.
-* Sistema utilizado sin factor de pérdida mensual.
-* Nudo nacional sin mapeo a barra CMg.
-* CMg faltante para `nudo_nacional + cuarto_hora`.
-* Duplicados en CMg por `nudo_nacional + cuarto_hora`.
-* `Nombre_Corto` sin `grupbalance` contractual.
-* Prorrata por `grupbalance` distinta de 1 fuera de tolerancia.
-* Descuadre de energía posterior a prorrata.
-* Descuadre de valorización posterior a prorrata.
-
----
-
-## 14. Advertencias
-
-Las advertencias no necesariamente detienen la ejecución, pero deben ser revisadas.
-
-Ejemplos:
-
-* CMg negativo.
-* CMg igual a cero.
-* Factor de pérdida menor a 1.
-* Factor de pérdida extremadamente alto.
-* Nueva barra respecto de períodos anteriores.
-* Nuevo nudo nacional respecto del semestre anterior.
-* Contrato con energía mensual cero.
-* `grupbalance` con contratos pero sin retiros.
-* Retiros con valorización cero.
-* Diferencias unitarias extremas.
-* Variaciones relevantes respecto de meses anteriores.
-
----
-
-## 15. Tolerancias
-
-Tolerancias iniciales recomendadas:
-
-| Control                                                | Tolerancia |
-| ------------------------------------------------------ | ---------: |
-| Suma de factores de referenciación por punto de retiro |     `1e-8` |
-| Suma de prorratas por `grupbalance`                    |     `1e-8` |
-| Cuadre de energía                                      | `0.01 kWh` |
-| Cuadre de valorización                                 |    `1 CLP` |
-| Comparación porcentual auxiliar                        | `0.000001` |
-
-Cualquier modificación de tolerancias debe quedar registrada en configuración y manifest.
-
----
-
-## 16. Flujo mensual recomendado
-
-Para cada período mensual, el flujo completo es:
+Primer módulo sugerido:
 
 ```text
-1. Inspeccionar entradas
-2. Normalizar insumos mensuales
-3. Normalizar o reutilizar insumos semestrales
-4. Normalizar o reutilizar insumos anuales
-5. Ejecutar cálculo
-6. Ejecutar auditorías
-7. Generar reportes
-8. Registrar manifest
-9. Exportar resultados
-10. Consolidar histórico si la ejecución queda aprobada
+src/diferencias_compra/silver/contratos.py
+```
+
+Salida esperada:
+
+```text
+data/silver/annual/2026/contratos_regulados_estandarizados.parquet
+```
+
+Campos esperados:
+
+```text
+suministrador_actual_informado
+codigo_coordinado
+razon_social
+rut
+nombre_corto_suministrador
+grupo_balance_base
+grupo_balance_override
+grupo_balance_final
+bloque2
+nombre_corto_balance
 ```
 
 ---
 
-## 17. Comandos de ejecución
+## 22. Instalación
 
-### 17.1 Inspeccionar entradas
+Crear entorno virtual:
 
-```bash
-difcompra inspeccionar-entradas --periodo 202603
-```
-
-### 17.2 Normalizar factores de referenciación
-
-```bash
-difcompra normalizar-fr --semestre 2026S1
-```
-
-### 17.3 Normalizar factores de pérdida
-
-```bash
-difcompra normalizar-fp --periodo 202603
-```
-
-### 17.4 Normalizar balance valorizado
-
-```bash
-difcompra normalizar-balance --periodo 202603
-```
-
-### 17.5 Normalizar costos marginales
-
-```bash
-difcompra normalizar-cmg --periodo 202603
-```
-
-### 17.6 Normalizar contratos regulados
-
-```bash
-difcompra normalizar-contratos --anio 2026
-```
-
-### 17.7 Ejecutar cálculo
-
-```bash
-difcompra ejecutar-calculo --periodo 202603
-```
-
-### 17.8 Auditar resultados
-
-```bash
-difcompra auditar --periodo 202603
-```
-
-### 17.9 Generar reportes
-
-```bash
-difcompra generar-reportes --periodo 202603
-```
-
-### 17.10 Ejecutar período completo
-
-```bash
-difcompra ejecutar-mes --periodo 202603
-```
-
-### 17.11 Ejecutar secuencia de períodos
-
-```bash
-difcompra ejecutar-lote --desde 202601 --hasta 202612
-```
-
-### 17.12 Consolidar histórico
-
-```bash
-difcompra consolidar-historico --desde 202601 --hasta 202612 --solo-aprobados
-```
-
----
-
-## 18. Ejemplo de configuración mensual
-
-Archivo:
-
-```text
-config/periods/202603.yml
-```
-
-Ejemplo:
-
-```yaml
-periodo: "202603"
-anio: 2026
-mes: 3
-semestre: "2026S1"
-zona_horaria: "America/Santiago"
-
-inputs:
-  balance_valorizado:
-    norte: "data/raw/monthly/2026/202603/balance_valorizado/Medidas_Valorizadas_15min_Norte Distribución.csv"
-    sur: "data/raw/monthly/2026/202603/balance_valorizado/Medidas_Valorizadas_15min_Sur Distribución.csv"
-
-  factores_perdida:
-    archivo: "data/raw/monthly/2026/202603/factores_perdida/factores_perdida_202603.xlsx"
-
-  cmg:
-    archivo: "data/raw/monthly/2026/202603/cmg/cmg2603_15min_formateado.csv"
-
-  factores_referenciacion:
-    semestre: "2026S1"
-    archivo: "data/raw/semestral/2026S1/factores_referenciacion/Tablas Informe 1erSem2026 v.01.xlsx"
-
-  contratos_regulados:
-    anio: 2026
-    archivo: "data/raw/annual/2026/contratos_regulados/montos_contratados_facturados_2026.xlsx"
-
-mappings:
-  barra_balance_a_punto_retiro_cne: "config/mappings/2026S1_barra_balance_a_punto_retiro_cne.csv"
-  nudo_nacional_a_barra_cmg: "config/mappings/2026S1_nudo_nacional_a_barra_cmg.csv"
-
-calculo:
-  filtro_tipo_regulado:
-    - "R"
-  politica_signo: "retiro_positivo"
-  tolerancia_fr: 0.00000001
-  tolerancia_prorrata: 0.00000001
-  tolerancia_energia_kwh: 0.01
-  tolerancia_valorizacion_clp: 1.0
-```
-
----
-
-## 19. Ejemplo de configuración anual
-
-Archivo:
-
-```text
-config/batches/batch_2026_anual.yml
-```
-
-Ejemplo:
-
-```yaml
-batch_id: "batch_2026_anual"
-descripcion: "Ejecución mensual sistemática del año 2026 para Diferencias por Compra"
-
-periodos:
-  - "202601"
-  - "202602"
-  - "202603"
-  - "202604"
-  - "202605"
-  - "202606"
-  - "202607"
-  - "202608"
-  - "202609"
-  - "202610"
-  - "202611"
-  - "202612"
-
-modo:
-  detener_si_error_critico: true
-  continuar_con_siguiente_periodo: false
-  generar_reporte_por_periodo: true
-  consolidar_historico_al_final: true
-
-salidas:
-  generar_excel_ejecutivo: true
-  generar_excel_auditoria: true
-  generar_dashboard_html: true
-  exportar_csv: true
-  exportar_parquet: true
-```
-
-Archivo para inicio del año siguiente:
-
-```text
-config/batches/batch_2027_mensual.yml
-```
-
-Ejemplo:
-
-```yaml
-batch_id: "batch_2027_mensual"
-descripcion: "Ejecución mensual de períodos disponibles del año 2027"
-
-periodos:
-  - "202701"
-
-modo:
-  detener_si_error_critico: true
-  continuar_con_siguiente_periodo: false
-  generar_reporte_por_periodo: true
-  consolidar_historico_al_final: true
-```
-
----
-
-## 20. Reportes generados
-
-### 20.1 Reporte ejecutivo
-
-Archivo esperado:
-
-```text
-DiferenciasCompra_202603_reporte_ejecutivo.xlsx
-```
-
-Hojas sugeridas:
-
-```text
-Portada
-Resumen Ejecutivo
-Resultados por Contrato
-Resultados por Sistema
-Resultados por Distribuidora
-Resultados por Suministrador
-Gráficos
-Conclusiones de Auditoría
-```
-
-Este reporte está orientado a revisión general de resultados.
-
-### 20.2 Reporte de auditoría
-
-Archivo esperado:
-
-```text
-DiferenciasCompra_202603_reporte_auditoria.xlsx
-```
-
-Hojas sugeridas:
-
-```text
-Manifest
-Parámetros
-Archivos Fuente
-Balance Regulado
-Revisión Tipos
-Revisión Barras
-Revisión FR
-Revisión FP
-Revisión CMG
-Revisión Contratos
-Cuadre Energía
-Cuadre Valorización
-Cuadre Prorratas
-Top Diferencias
-Errores Críticos
-Advertencias
-```
-
-Este reporte está orientado a revisión técnica detallada.
-
-### 20.3 Dashboard HTML
-
-Archivo esperado:
-
-```text
-DiferenciasCompra_202603_dashboard.html
-```
-
-Uso previsto:
-
-* Exploración visual de resultados.
-* Comparaciones por sistema.
-* Comparaciones por distribuidora.
-* Comparaciones por suministrador.
-* Identificación de outliers.
-* Revisión de barras y nudos relevantes.
-
----
-
-## 21. Tablas principales de salida
-
-### 21.1 Resultados por contrato
-
-```text
-periodo
-distribuidora
-licitacion
-codigo_cne
-suministrador_final
-grupbalance
-zona_balance
-sistema
-energia_retiro_kwh
-valor_retiro_clp
-energia_compra_kwh
-valor_compra_clp
-diferencia_compra_clp
-diferencia_unitaria_clp_kwh
-```
-
-### 21.2 Resultados por sistema
-
-```text
-periodo
-sistema
-zona_balance
-energia_retiro_kwh
-valor_retiro_clp
-energia_compra_kwh
-valor_compra_clp
-diferencia_compra_clp
-diferencia_unitaria_clp_kwh
-```
-
-### 21.3 Resultados por distribuidora
-
-```text
-periodo
-distribuidora
-energia_retiro_kwh
-valor_retiro_clp
-energia_compra_kwh
-valor_compra_clp
-diferencia_compra_clp
-diferencia_unitaria_clp_kwh
-```
-
-### 21.4 Resultados por suministrador
-
-```text
-periodo
-suministrador_final
-energia_retiro_kwh
-valor_retiro_clp
-energia_compra_kwh
-valor_compra_clp
-diferencia_compra_clp
-diferencia_unitaria_clp_kwh
-```
-
-### 21.5 Resultados por barra de retiro
-
-```text
-periodo
-nombre_barra_balance
-tension_balance
-punto_retiro_cne
-sistema
-energia_retiro_kwh
-valor_retiro_clp
-energia_compra_kwh
-valor_compra_clp
-diferencia_compra_clp
-diferencia_unitaria_clp_kwh
-```
-
-### 21.6 Resultados por nudo nacional
-
-```text
-periodo
-nudo_nacional
-sistema
-energia_compra_kwh
-valor_compra_clp
-diferencia_compra_clp
-```
-
-### 21.7 Auditoría de retiros
-
-```text
-periodo
-clave
-nombre_barra_balance
-tension_balance
-punto_retiro_cne
-sistema
-nombre_corto
-energia_retiro_kwh
-energia_compra_kwh
-valor_retiro_clp
-valor_compra_clp
-diferencia_compra_clp
-estado_auditoria
-observacion
-```
-
----
-
-## 22. Manifest de ejecución
-
-Cada ejecución genera un archivo JSON de trazabilidad.
-
-Ejemplo:
-
-```json
-{
-  "automatizacion": "diferencias-compra",
-  "periodo": "202603",
-  "run_id": "run_20260511_124500",
-  "fecha_ejecucion": "2026-05-11T12:45:00-04:00",
-  "estado": "validado",
-  "python_version": "3.12.x",
-  "version_codigo": "0.1.0",
-  "archivos_fuente": [
-    {
-      "tipo": "balance_valorizado_norte",
-      "ruta": "data/raw/monthly/2026/202603/balance_valorizado/Medidas_Valorizadas_15min_Norte Distribución.csv",
-      "sha256": "...",
-      "size_bytes": 0
-    }
-  ],
-  "parametros": {
-    "politica_signo": "retiro_positivo",
-    "tolerancia_fr": 0.00000001,
-    "tolerancia_prorrata": 0.00000001
-  },
-  "validaciones": {
-    "errores_criticos": 0,
-    "advertencias": 0
-  },
-  "salidas": {
-    "reporte_ejecutivo": "...",
-    "reporte_auditoria": "...",
-    "dashboard_html": "..."
-  }
-}
-```
-
----
-
-## 23. Estados de ejecución
-
-| Estado        | Descripción                                        |
-| ------------- | -------------------------------------------------- |
-| `borrador`    | Ejecución preliminar.                              |
-| `validado`    | Ejecución sin errores críticos.                    |
-| `aprobado`    | Ejecución autorizada para consolidación histórica. |
-| `reemplazado` | Ejecución sustituida por una ejecución posterior.  |
-| `anulado`     | Ejecución descartada.                              |
-
-El warehouse histórico debe consolidar únicamente ejecuciones aprobadas, salvo que se requiera análisis exploratorio explícito.
-
----
-
-## 24. Instalación
-
-### 24.1 Crear entorno virtual
-
-```bash
+```cmd
 python -m venv .venv
 ```
 
-Activación en Windows:
+Activar entorno en Windows:
 
-```bash
-.venv\Scripts\activate
+```cmd
+.venv\Scripts\activate.bat
 ```
 
-### 24.2 Instalar dependencias con uv
+Instalar dependencias:
 
-```bash
-uv sync
-```
-
-### 24.3 Instalación alternativa con pip
-
-```bash
+```cmd
 python -m pip install -r requirements.txt
 ```
 
-### 24.4 Verificar instalación
+Verificar CLI:
 
-```bash
+```cmd
 difcompra --help
 ```
 
 ---
 
-## 25. Calidad de código
+## 23. Calidad de código
 
 Comandos recomendados:
 
-```bash
+```cmd
 ruff check .
 ruff format .
 mypy src
 pytest
 ```
 
-Antes de considerar una versión estable, deben pasar:
+Antes de cerrar una fase, revisar:
 
-* Revisión de estilo.
-* Formato.
-* Tipado estático.
-* Pruebas unitarias.
-* Pruebas de integración.
-* Pruebas de reconciliación.
-
----
-
-## 26. Pruebas mínimas obligatorias
-
-La automatización debe incluir pruebas para:
-
-* Lectura de balance valorizado.
-* Filtro de retiros regulados.
-* Transformación de factores de referenciación.
-* Suma de factores de referenciación igual a 1.
-* Normalización de factores de pérdida.
-* Normalización de CMg.
-* Detección de CMg faltante.
-* Normalización de contratos regulados.
-* Cálculo de prorratas.
-* Suma de prorratas igual a 1.
-* Política de signos.
-* Cálculo de energía en punto de compra.
-* Cálculo de valorización en punto de compra.
-* Cálculo de diferencia por compra.
-* Cuadre posterior a prorrata.
-
----
-
-## 27. Convenciones de nombres
-
-### 27.1 Períodos
-
-Formato:
-
-```text
-YYYYMM
-```
-
-Ejemplos:
-
-```text
-202601
-202602
-202603
-202604
-202605
-202606
-202607
-202608
-202609
-202610
-202611
-202612
-202701
-```
-
-### 27.2 Semestres
-
-Formato:
-
-```text
-YYYYS1
-YYYYS2
-```
-
-Ejemplos:
-
-```text
-2026S1
-2026S2
-2027S1
-```
-
-### 27.3 Run ID
-
-Formato:
-
-```text
-run_YYYYMMDD_HHMMSS
-```
-
-Ejemplo:
-
-```text
-run_20260511_124500
-```
-
-### 27.4 Reportes
-
-Formato:
-
-```text
-DiferenciasCompra_{periodo}_{tipo}.xlsx
-```
-
-Ejemplo:
-
-```text
-DiferenciasCompra_202603_reporte_ejecutivo.xlsx
+```cmd
+git status --short
+git diff --cached --name-status
 ```
 
 ---
 
-## 28. Buenas prácticas de operación
+## 24. Flujo Git recomendado
 
-Antes de ejecutar un período mensual:
+Crear rama feature desde `dev`:
 
-* Confirmar disponibilidad de balances valorizados.
-* Confirmar disponibilidad de CMg mensual.
-* Confirmar disponibilidad de factores de pérdida.
-* Confirmar semestre aplicable de factores de referenciación.
-* Confirmar archivo anual de contratos regulados.
-* Confirmar vigencia de diccionarios.
-* Confirmar archivo YAML del período.
-* Ejecutar inspección de entradas.
+```cmd
+git switch dev
+git pull origin dev
+git switch -c feature/nombre-de-la-fase
+```
 
-Después de ejecutar:
+Revisar archivos modificados:
 
-* Revisar errores críticos.
-* Revisar advertencias.
-* Revisar cuadre de energía.
-* Revisar cuadre de valorización.
-* Revisar suma de prorratas.
-* Revisar barras sin mapeo.
-* Revisar CMg faltantes.
-* Revisar top de diferencias unitarias.
-* Revisar top de diferencias monetarias.
-* Aprobar o reemplazar la ejecución según corresponda.
+```cmd
+git status --short
+```
+
+Agregar solo código y configuración:
+
+```cmd
+git add src
+git add config
+git add README.md
+```
+
+Verificar staging:
+
+```cmd
+git diff --cached --name-status
+```
+
+Commit:
+
+```cmd
+git commit -m "feat: describe el cambio realizado"
+```
+
+Push:
+
+```cmd
+git push -u origin feature/nombre-de-la-fase
+```
+
+Crear Pull Request hacia:
+
+```text
+base: dev
+compare: feature/nombre-de-la-fase
+```
 
 ---
 
-## 29. Glosario
+## 25. Glosario
 
-| Término                  | Definición                                                                                                |
-| ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Diferencias por Compra   | Diferencia entre valorización de retiros en punto de retiro y valorización de compras en punto de compra. |
-| Punto de Retiro          | Barra donde se registra el retiro regulado.                                                               |
-| Nudo Nacional            | Barra utilizada como punto de compra según factores de referenciación.                                    |
-| Factor de Referenciación | Factor que reparte un retiro hacia uno o más nudos nacionales.                                            |
-| Factor de Pérdida        | Factor mensual por sistema que ajusta energía hacia punto de compra.                                      |
-| CMg                      | Costo marginal utilizado para valorizar energía.                                                          |
-| `grupbalance`            | Campo contractual utilizado para vincular contratos con `Nombre_Corto` del balance.                       |
-| `Nombre_Corto`           | Identificador del suministrador en el balance valorizado.                                                 |
-| `cuarto_hora`            | Correlativo quinceminutal mensual.                                                                        |
-| `run_id`                 | Identificador único de ejecución.                                                                         |
-| `raw`                    | Capa de archivos fuente intactos.                                                                         |
-| `bronze`                 | Capa técnica inicial convertida a formato eficiente.                                                      |
-| `silver`                 | Capa de datos limpios, normalizados y validados.                                                          |
-| `gold`                   | Capa de resultados finales y auditorías.                                                                  |
-| `warehouse`              | Consolidado histórico.                                                                                    |
+| Término                  | Definición                                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Diferencias por Compra   | Diferencia entre valorización de retiros en punto de retiro y valorización en punto de compra. |
+| Balance valorizado       | Archivo mensual con medidas y valorizaciones asociadas a retiros.                              |
+| CMg                      | Costo marginal utilizado para valorización.                                                    |
+| Factor de Referenciación | Factor que reparte un punto de retiro hacia nudos nacionales.                                  |
+| Factor de Pérdida        | Factor mensual por sistema utilizado para ajustar energía hacia punto de compra.               |
+| Suministrador actual     | Empresa generadora vigente informada por la distribuidora para contratos regulados.            |
+| Coordinado estandarizado | Versión formal del suministrador definida mediante diccionario maestro.                        |
+| Grupo balance base       | Código derivado de la distribuidora para construir el nexo con el balance.                     |
+| Grupo balance override   | Excepción por distribuidora y licitación.                                                      |
+| Grupo balance final      | Resultado entre grupo base y override.                                                         |
+| Nombre corto balance     | Llave construida para cruzar contratos con `Nombre_Corto` del balance valorizado.              |
+| raw                      | Capa de archivos fuente intactos.                                                              |
+| bronze                   | Capa técnica inicial en Parquet.                                                               |
+| silver                   | Capa normalizada, cruzable y validada.                                                         |
+| gold                     | Capa de resultados finales.                                                                    |
+| run_id                   | Identificador único de ejecución.                                                              |
 
 ---
 
-## 30. Resumen final
+## 26. Resumen
 
-La automatización establece una línea de cálculo mensual de alto estándar para Diferencias por Compra.
+Este repositorio implementa una arquitectura de datos por capas para automatizar el cálculo de Diferencias por Compra.
 
-Su diseño separa claramente:
+La capa `bronze` ya permite transformar insumos mensuales, semestrales y anuales a Parquet con evidencia de ejecución.
 
-```text
-configuración
-archivos fuente
-datos procesados
-datos validados
-resultados finales
-evidencia de ejecución
-consolidado histórico
-código fuente
-pruebas automatizadas
-```
+La siguiente etapa es `silver`, donde se aplicarán reglas de negocio, diccionarios maestros, llaves de cruce y validaciones de consistencia necesarias para preparar la base de cálculo.
 
-La unidad mínima es el período mensual `YYYYMM`, pero la estructura permite procesar meses sucesivos, años completos e históricos multianuales.
-
-Cada ejecución queda encapsulada en:
-
-```text
-runs/{anio}/{periodo}/{run_id}/
-```
-
-Los resultados aprobados se consolidan en:
-
-```text
-warehouse/
-```
-
-El estándar esperado es que cada resultado pueda ser explicado, reproducido y auditado con claridad técnica, metodológica y computacional.
+El objetivo final es disponer de una automatización mensual reproducible, auditable y técnicamente defendible.

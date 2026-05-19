@@ -9,6 +9,7 @@ from typing import Any
 
 from diferencias_compra.bronze.balance import build_bronze_balance_valorizado
 from diferencias_compra.bronze.cmg import build_bronze_cmg
+from diferencias_compra.bronze.contract_mappings import build_bronze_contract_mappings
 from diferencias_compra.bronze.contratos import build_bronze_contratos_regulados
 from diferencias_compra.bronze.factores_perdida import build_bronze_factores_perdida
 from diferencias_compra.bronze.factores_referenciacion import (
@@ -57,12 +58,13 @@ class BronzePeriodBuilder:
     una evidencia consolidada de ejecución.
 
     Orden de ejecución:
-        1. contratos regulados anuales
-        2. factores de referenciación semestrales
-        3. mappings semestrales
-        4. factores de pérdida mensuales
-        5. costos marginales mensuales
-        6. balance valorizado regulado mensual
+        1. diccionarios anuales de contratos
+        2. contratos regulados anuales
+        3. factores de referenciación semestrales
+        4. mappings semestrales
+        5. factores de pérdida mensuales
+        6. costos marginales mensuales
+        7. balance valorizado regulado mensual
 
     Reglas:
         - No calcula Diferencias por Compra.
@@ -70,6 +72,8 @@ class BronzePeriodBuilder:
         - No aplica factores FR, FP ni prorratas.
         - No cambia convención de signos.
         - No filtra CMg por nudos nacionales.
+        - No aplica diccionarios sobre contratos.
+        - No construye nombre_corto_balance.
         - No reemplaza los manifests/logs individuales de cada builder.
         - Solo consolida la ejecución de bronze.
     """
@@ -107,17 +111,30 @@ class BronzePeriodBuilder:
     def _run_dir(self, run_id: str) -> Path:
         return self.root / "runs" / str(self.anio) / self.periodo / run_id
 
-    def _relative_path(self, path: Path) -> str:
-        try:
-            return str(path.relative_to(self.root))
-        except ValueError:
-            return str(path)
-
-    def _steps(self) -> list[tuple[BronzePipelineStep, Callable[..., dict[str, Any]], dict[str, Any]]]:
+    def _steps(
+        self,
+    ) -> list[tuple[BronzePipelineStep, Callable[..., dict[str, Any]], dict[str, Any]]]:
         return [
             (
                 BronzePipelineStep(
                     order=1,
+                    name="contract_mappings",
+                    scope="annual",
+                    description=(
+                        "Construye bronze anual de diccionarios maestros de contratos."
+                    ),
+                ),
+                build_bronze_contract_mappings,
+                {
+                    "anio": self.anio,
+                    "root": self.root,
+                    "overwrite": self.overwrite,
+                    "compute_hash": self.compute_hash,
+                },
+            ),
+            (
+                BronzePipelineStep(
+                    order=2,
                     name="contratos_regulados",
                     scope="annual",
                     description="Construye bronze anual de contratos regulados.",
@@ -131,7 +148,7 @@ class BronzePeriodBuilder:
             ),
             (
                 BronzePipelineStep(
-                    order=2,
+                    order=3,
                     name="factores_referenciacion",
                     scope="semestral",
                     description="Construye bronze semestral de factores de referenciación.",
@@ -145,7 +162,7 @@ class BronzePeriodBuilder:
             ),
             (
                 BronzePipelineStep(
-                    order=3,
+                    order=4,
                     name="mappings",
                     scope="semestral",
                     description="Construye bronze semestral de mappings operativos.",
@@ -159,7 +176,7 @@ class BronzePeriodBuilder:
             ),
             (
                 BronzePipelineStep(
-                    order=4,
+                    order=5,
                     name="factores_perdida",
                     scope="monthly",
                     description="Construye bronze mensual de factores de pérdida de energía.",
@@ -173,7 +190,7 @@ class BronzePeriodBuilder:
             ),
             (
                 BronzePipelineStep(
-                    order=5,
+                    order=6,
                     name="cmg",
                     scope="monthly",
                     description="Construye bronze mensual de costos marginales quinceminutales.",
@@ -187,7 +204,7 @@ class BronzePeriodBuilder:
             ),
             (
                 BronzePipelineStep(
-                    order=6,
+                    order=7,
                     name="balance_valorizado",
                     scope="monthly",
                     description="Construye bronze mensual del balance valorizado regulado.",
@@ -444,6 +461,27 @@ class BronzePeriodBuilder:
     def _expected_outputs(self) -> dict[str, Any]:
         outputs = {
             "annual": {
+                "suministrador_actual_estandarizado": str(
+                    Path("data")
+                    / "bronze"
+                    / "annual"
+                    / str(self.anio)
+                    / "suministrador_actual_estandarizado.parquet"
+                ),
+                "distribuidora_grupo_balance_base": str(
+                    Path("data")
+                    / "bronze"
+                    / "annual"
+                    / str(self.anio)
+                    / "distribuidora_grupo_balance_base.parquet"
+                ),
+                "distribuidora_licitacion_grupo_balance_override": str(
+                    Path("data")
+                    / "bronze"
+                    / "annual"
+                    / str(self.anio)
+                    / "distribuidora_licitacion_grupo_balance_override.parquet"
+                ),
                 "contratos_regulados": str(
                     Path("data")
                     / "bronze"
@@ -513,7 +551,9 @@ class BronzePeriodBuilder:
                 enriched_outputs[scope][name] = {
                     "path": relative_file,
                     "exists": absolute_file.exists(),
-                    "size_bytes": absolute_file.stat().st_size if absolute_file.exists() else 0,
+                    "size_bytes": absolute_file.stat().st_size
+                    if absolute_file.exists()
+                    else 0,
                     "size_human": human_size(absolute_file.stat().st_size)
                     if absolute_file.exists()
                     else "0 B",
