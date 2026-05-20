@@ -42,6 +42,22 @@ from diferencias_compra.silver.contratos import (
     build_silver_contratos,
     render_silver_contratos_report,
 )
+from diferencias_compra.silver.balance_mapeado import (
+    build_silver_balance_mapeado,
+    render_silver_balance_mapeado_report,
+)
+from diferencias_compra.silver.base_compra import (
+    build_silver_base_compra,
+    render_silver_base_compra_report,
+)
+from diferencias_compra.silver.cobertura_contratos_balance import (
+    build_silver_cobertura_contratos_balance,
+    render_silver_cobertura_contratos_balance_report,
+)
+from diferencias_compra.silver.builder import (
+    build_silver_periodo,
+    render_silver_periodo_report,
+)
 
 app = typer.Typer(
     name="difcompra",
@@ -451,6 +467,181 @@ def construir_silver_contratos(
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
 
+@app.command("construir-silver-balance")
+def construir_silver_balance(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet silver de balance mapeado si ya existe.",
+    ),
+) -> None:
+    """
+    Construye la capa silver mensual del balance valorizado regulado mapeado.
+
+    Esta etapa:
+    - toma el balance valorizado regulado de bronze;
+    - cruza barra/tensión de retiro con punto_retiro_armo;
+    - normaliza el signo de energía y valorización de retiro;
+    - conserva trazabilidad de balance y mapping.
+
+    Esta etapa no aplica FR, FP, CMg de compra ni contratos.
+    """
+    report = build_silver_balance_mapeado(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_silver_balance_mapeado_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+@app.command("construir-silver-base-compra")
+def construir_silver_base_compra(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet silver de base de compra si ya existe.",
+    ),
+) -> None:
+    """
+    Construye la base silver mensual de compra por grupo balance.
+
+    Esta etapa:
+    - toma el balance regulado mapeado;
+    - aplica factores de referenciación;
+    - aplica factores de pérdida;
+    - mapea nudo nacional a barra CMg;
+    - incorpora CMg de compra;
+    - construye energia_compra_nudo_kwh.
+
+    Esta etapa no aplica prorrata contractual ni calcula Diferencias por Compra finales.
+    """
+    report = build_silver_base_compra(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_silver_base_compra_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+@app.command("construir-silver-cobertura")
+def construir_silver_cobertura(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el Parquet silver de cobertura si ya existe.",
+    ),
+) -> None:
+    """
+    Construye el control silver de cobertura entre contratos y base de compra.
+
+    Esta etapa:
+    - compara contratos_regulados_prorrata_mensual contra base_compra_grupo_15min;
+    - verifica cobertura por nombre_corto_balance;
+    - detecta grupos con contratos sin balance;
+    - detecta grupos con balance sin contratos;
+    - valida suma de prorratas contractuales por grupo.
+
+    Esta etapa no calcula Diferencias por Compra finales.
+    """
+    report = build_silver_cobertura_contratos_balance(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_silver_cobertura_contratos_balance_report(report)
+
+    if report["summary"]["critical_errors"] > 0:
+        raise typer.Exit(code=1)
+
+@app.command("construir-silver-periodo")
+def construir_silver_periodo(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe las salidas silver existentes.",
+    ),
+    continuar_si_falla: bool = typer.Option(
+        False,
+        "--continuar-si-falla",
+        help=(
+            "Continúa ejecutando los siguientes pasos aunque un paso anterior falle. "
+            "Por defecto se detiene ante el primer error crítico."
+        ),
+    ),
+) -> None:
+    """
+    Ejecuta el orquestador completo de la capa silver para un período mensual.
+
+    Orden de ejecución:
+    1. contratos regulados prorrateados;
+    2. balance regulado mapeado;
+    3. base de compra por grupo balance;
+    4. cobertura contratos-balance.
+
+    Esta etapa deja silver lista para iniciar gold.
+    """
+    report = build_silver_periodo(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+        fail_fast=not continuar_si_falla,
+    )
+    render_silver_periodo_report(report)
+
+    if (
+        report["summary"]["critical_errors"] > 0
+        or report["summary"]["failed_steps"] > 0
+        or report["summary"]["missing_outputs"] > 0
+    ):
+        raise typer.Exit(code=1)
 
 if __name__ == "__main__":
     app()
