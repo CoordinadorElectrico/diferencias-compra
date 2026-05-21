@@ -1,8 +1,8 @@
 # Diferencias por Compra
 
-Automatización técnica, trazable y auditable para procesar insumos, preparar datos y ejecutar el cálculo mensual de Diferencias por Compra asociado a retiros regulados en distribución.
+Automatización técnica, trazable y auditable para procesar insumos, preparar datos, ejecutar el cálculo mensual de Diferencias por Compra y generar resultados controlados asociados a retiros regulados en distribución.
 
-El proyecto está diseñado como un flujo reproducible por capas, capaz de transformar archivos mensuales, semestrales y anuales en datos controlados, auditables y preparados para cálculo. La arquitectura permite reconstruir el proceso desde los insumos originales hasta las futuras salidas finales, conservando evidencia técnica de cada ejecución.
+El proyecto está diseñado como un flujo reproducible por capas, capaz de transformar archivos mensuales, semestrales y anuales en datos controlados, auditables y listos para cálculo económico. La arquitectura permite reconstruir el proceso desde los insumos originales hasta los resultados finales, conservando evidencia técnica de cada ejecución.
 
 ---
 
@@ -16,7 +16,9 @@ El propósito de este repositorio es desarrollar una automatización profesional
 - transformaciones aplicadas;
 - validaciones ejecutadas;
 - resultados intermedios;
-- resultados finales futuros;
+- resultados económicos finales;
+- auditorías de cálculo;
+- artefactos exportados;
 - evidencia de ejecución.
 
 El proyecto busca reducir trabajo manual, disminuir riesgo operativo, mejorar auditabilidad, permitir reprocesos históricos y dejar una base técnica sólida para calcular nuevos períodos de forma sistemática.
@@ -43,15 +45,21 @@ data/bronze
     ↓
 data/silver
     ↓
-data/gold
+warehouse/monthly/{anio}/{periodo}/diferencias_compra_{periodo}.duckdb
     ↓
-warehouse
+data/gold/monthly/{anio}/{periodo}/exports
 ```
 
 La evidencia de ejecución se almacena en:
 
 ```text
 runs/
+```
+
+La base analítica mensual se almacena en:
+
+```text
+warehouse/monthly/{anio}/{periodo}/
 ```
 
 ---
@@ -61,19 +69,21 @@ runs/
 Estado actual:
 
 ```text
-Capa raw:     definida como zona de archivos fuente intactos.
-Capa bronze: implementada y probada.
-Capa silver: implementada y probada para el flujo mensual base.
-Capa gold:   pendiente.
-Reportes:    pendientes.
-Warehouse:   pendiente.
+Capa raw:        definida como zona de archivos fuente intactos.
+Capa bronze:    implementada y probada.
+Capa silver:    implementada y probada para el flujo mensual base.
+Capa gold:      implementada y probada para cálculo, vistas, auditoría y exports.
+Reportes:       pendiente como capa formal de reporting final.
+Warehouse:      implementado como DuckDB mensual de cálculo; consolidación histórica pendiente.
 ```
 
-La capa `bronze` ya transforma los insumos originales o controlados a Parquet con validaciones, trazabilidad y evidencia.
+La capa `bronze` transforma los insumos originales o controlados a Parquet con validaciones, trazabilidad y evidencia.
 
-La capa `silver` ya prepara la base mensual necesaria para pasar a cálculo económico, incluyendo contratos prorrateados, balance mapeado a punto de retiro de armonización, base de compra por grupo balance y control de cobertura contratos-balance.
+La capa `silver` prepara la base mensual necesaria para el cálculo económico, incluyendo contratos prorrateados, balance mapeado a punto de retiro de armonización, base de compra por grupo balance y control de cobertura contratos-balance.
 
-La siguiente etapa técnica es la capa `gold`, donde se aplicará la prorrata contractual sobre la base de compra, se valorizará la compra y se calculará la Diferencia por Compra final.
+La capa `gold` calcula la base valorizada, construye vistas analíticas, audita conservaciones y exporta resultados controlados. El detalle contractual quinceminutal masivo se mantiene como vista DuckDB, no como tabla ni exportación por defecto.
+
+La siguiente etapa técnica es formalizar la capa de reportes, utilizando los resultados auditados de `gold` como fuente oficial.
 
 ---
 
@@ -97,6 +107,7 @@ La automatización registra:
 - errores críticos;
 - advertencias;
 - registros procesados;
+- objetos DuckDB creados;
 - manifests JSON;
 - logs de ejecución;
 - reportes auxiliares cuando corresponde.
@@ -120,13 +131,14 @@ silver:
     CMg de compra y controles de cobertura.
 
 gold:
-    calculará resultados finales, auditorías económicas y agregaciones.
+    calcula valorización de compra, aplica prorratas contractuales,
+    genera vistas analíticas, auditorías y exports controlados.
 
 runs:
     conserva evidencia de ejecución.
 
 warehouse:
-    consolidará resultados aprobados o históricos.
+    conserva la base DuckDB mensual de cálculo y metadatos técnicos.
 ```
 
 ### 4.3 No alteración de fuentes
@@ -143,24 +155,38 @@ Cada ejecución debe poder repetirse con los mismos insumos, configuración y ve
 
 El proyecto debe detectar errores de estructura, columnas faltantes, duplicados, valores vacíos, problemas de cobertura y problemas de consistencia antes de ejecutar cálculos económicos finales.
 
+### 4.6 Evitar materializaciones masivas innecesarias
+
+La capa `gold` evita materializar por defecto el detalle contractual quinceminutal completo, porque puede representar cientos de millones de filas. La estrategia adoptada es:
+
+```text
+materializar base gold valorizada por grupo balance
+crear vista contractual quinceminutal no materializada
+crear vistas agregadas eficientes para resultados oficiales
+exportar solo resultados agregados y auditorías
+```
+
 ---
 
 ## 5. Stack técnico
 
-| Componente              | Decisión             |
-| ----------------------- | -------------------- |
-| Lenguaje                | Python 3.12          |
-| CLI                     | Typer                |
-| Tablas grandes          | Polars               |
-| Formato técnico interno | Parquet              |
-| Configuración           | YAML                 |
-| Diccionarios maestros   | CSV versionados      |
-| Evidencia               | JSON / LOG / CSV     |
-| Calidad de código       | Ruff, mypy, pytest   |
-| Paquete Python          | `diferencias_compra` |
-| Comando CLI             | `difcompra`          |
+| Componente              | Decisión                         |
+| ----------------------- | -------------------------------- |
+| Lenguaje                | Python 3.12                      |
+| CLI                     | Typer                            |
+| Tablas grandes          | Polars                           |
+| Motor analítico gold    | DuckDB                           |
+| Formato técnico interno | Parquet                          |
+| Base analítica mensual  | DuckDB                           |
+| Configuración           | YAML                             |
+| Diccionarios maestros   | CSV versionados                  |
+| Evidencia               | JSON / LOG / CSV                 |
+| Exports                 | Parquet / CSV / XLSX / JSON      |
+| Calidad de código       | Ruff, mypy, pytest               |
+| Paquete Python          | `diferencias_compra`             |
+| Comando CLI             | `difcompra`                      |
 
-Para la futura capa `gold`, se considera profesionalmente conveniente evaluar DuckDB como motor analítico para agregaciones grandes sobre Parquet, sin necesidad de materializar tablas intermedias excesivamente pesadas.
+DuckDB se utiliza como motor analítico de la capa `gold` para construir una base mensual auditable, consultar Parquet silver mediante vistas, persistir resultados de cálculo, generar vistas agregadas y almacenar metadata de ejecución.
 
 ---
 
@@ -192,16 +218,21 @@ diferencias-compra/
 │
 ├─ data/
 │  ├─ raw/
-│  │  ├─ monthly/
-│  │  ├─ semestral/
-│  │  └─ annual/
 │  ├─ bronze/
 │  ├─ silver/
 │  └─ gold/
+│     └─ monthly/
+│        └─ 2026/
+│           └─ 202601/
+│              └─ exports/
 │
 ├─ runs/
 │
 ├─ warehouse/
+│  └─ monthly/
+│     └─ 2026/
+│        └─ 202601/
+│           └─ diferencias_compra_202601.duckdb
 │
 ├─ src/
 │  └─ diferencias_compra/
@@ -225,6 +256,14 @@ diferencias-compra/
 │     │  ├─ builder.py
 │     │  ├─ cobertura_contratos_balance.py
 │     │  └─ contratos.py
+│     ├─ gold/
+│     │  ├─ __init__.py
+│     │  ├─ database.py
+│     │  ├─ detalle_calculo.py
+│     │  ├─ views.py
+│     │  ├─ auditoria.py
+│     │  ├─ exports.py
+│     │  └─ builder.py
 │     └─ io/
 │        ├─ hashing.py
 │        └─ paths.py
@@ -573,22 +612,45 @@ Silver no debe:
 - reemplazar resultados aprobados;
 - consolidar warehouse histórico.
 
-### 10.4 `data/gold`
+### 10.4 `warehouse`
 
-Será la capa de resultados finales.
+Contiene la base DuckDB mensual usada por la capa `gold`.
 
-Gold deberá contener:
+Ejemplo:
 
-- detalle de cálculo, si se decide materializar;
-- resultados por contrato;
-- resultados por distribuidora;
-- resultados por suministrador;
-- resultados por sistema;
-- resultados por barra de retiro;
-- resultados por nudo nacional;
-- auditorías de cálculo;
-- cuadres finales;
-- insumos para reportes.
+```text
+warehouse/monthly/2026/202601/diferencias_compra_202601.duckdb
+```
+
+DuckDB contiene esquemas diferenciados:
+
+```text
+silver
+    vistas sobre Parquet silver
+
+gold
+    tabla base valorizada y vistas analíticas
+
+audit
+    auditorías y cuadres técnicos
+
+meta
+    metadata de ejecución
+```
+
+La base DuckDB mensual no debe versionarse en Git.
+
+### 10.5 `data/gold`
+
+Contiene artefactos exportados de la capa `gold`.
+
+Ejemplo:
+
+```text
+data/gold/monthly/2026/202601/exports/
+```
+
+Gold exporta resultados agregados y auditorías. No exporta por defecto el detalle contractual quinceminutal masivo.
 
 ---
 
@@ -949,108 +1011,321 @@ Orden de ejecución:
 
 ---
 
-## 14. Comandos disponibles
+## 14. Capa gold implementada
 
-### 14.1 Ver ayuda general
+La capa `gold` calcula resultados económicos, construye vistas analíticas, ejecuta auditoría integral y exporta resultados controlados.
+
+### 14.1 Módulos gold
+
+```text
+src/diferencias_compra/gold/database.py
+src/diferencias_compra/gold/detalle_calculo.py
+src/diferencias_compra/gold/views.py
+src/diferencias_compra/gold/auditoria.py
+src/diferencias_compra/gold/exports.py
+src/diferencias_compra/gold/builder.py
+```
+
+### 14.2 `database.py`
+
+Responsabilidades:
+
+- crear la base DuckDB mensual;
+- crear esquemas `silver`, `gold`, `audit` y `meta`;
+- registrar vistas `silver.*` sobre los Parquet silver;
+- crear metadata de corrida;
+- validar existencia y consistencia de insumos silver.
+
+Salida principal:
+
+```text
+warehouse/monthly/2026/202601/diferencias_compra_202601.duckdb
+```
+
+### 14.3 `detalle_calculo.py`
+
+Responsabilidades:
+
+- materializar la tabla eficiente `gold.fact_base_compra_valorizada_15min`;
+- calcular `valor_compra_nudo_clp` antes de aplicar contratos;
+- crear la vista no materializada `gold.vw_detalle_contrato_15min`;
+- validar fórmulas, nulos críticos, conservación y expansión contractual estimada.
+
+Objetos creados:
+
+```text
+gold.fact_base_compra_valorizada_15min
+gold.vw_detalle_contrato_15min
+meta.gold_detail_runs
+```
+
+### 14.4 `views.py`
+
+Responsabilidades:
+
+- crear vistas de resultados agregados;
+- evitar consultas globales sobre el detalle contractual masivo;
+- validar compilación, registros y conservación de totales.
+
+Vistas creadas:
+
+```text
+gold.vw_resultado_por_contrato
+gold.vw_resultado_por_suministrador
+gold.vw_resultado_por_distribuidora
+gold.vw_resultado_por_grupo_balance
+gold.vw_resultado_por_sistema
+gold.vw_resultado_por_nudo_nacional
+gold.vw_resultado_por_barra_retiro
+gold.vw_resultado_por_barra_compra
+meta.gold_view_runs
+```
+
+### 14.5 `auditoria.py`
+
+Responsabilidades:
+
+- auditar objetos silver, gold, audit y meta;
+- validar consistencia de período;
+- validar cobertura contratos-balance;
+- validar suma de prorratas;
+- validar fórmulas principales;
+- validar conservación silver → gold;
+- validar conservación gold → contrato;
+- validar conservación contrato → vistas resumen;
+- registrar auditoría en DuckDB.
+
+Tablas creadas:
+
+```text
+audit.audit_cuadres_gold
+audit.audit_resumen_gold
+```
+
+### 14.6 `exports.py`
+
+Responsabilidades:
+
+- exportar resultados agregados y auditorías;
+- generar Parquet, CSV, JSON y Excel ejecutivo;
+- registrar metadata de exportación;
+- excluir por política el detalle contractual masivo.
+
+Directorio de salida:
+
+```text
+data/gold/monthly/2026/202601/exports/
+```
+
+### 14.7 `builder.py`
+
+Responsabilidades:
+
+- orquestar la capa `gold` completa;
+- ejecutar `database`, `detalle_calculo`, `views`, `auditoria` y `exports`;
+- detener el pipeline ante errores críticos, salvo configuración explícita;
+- registrar metadata del pipeline en DuckDB.
+
+Tabla de metadata:
+
+```text
+meta.gold_pipeline_runs
+```
+
+---
+
+## 15. Objetos DuckDB esperados en gold
+
+La base mensual DuckDB debe contener, como mínimo:
+
+```text
+silver.base_compra_grupo_15min
+silver.contratos_regulados_prorrata_mensual
+silver.cobertura_contratos_balance
+
+gold.fact_base_compra_valorizada_15min
+gold.vw_detalle_contrato_15min
+gold.vw_resultado_por_contrato
+gold.vw_resultado_por_suministrador
+gold.vw_resultado_por_distribuidora
+gold.vw_resultado_por_grupo_balance
+gold.vw_resultado_por_sistema
+gold.vw_resultado_por_nudo_nacional
+gold.vw_resultado_por_barra_retiro
+gold.vw_resultado_por_barra_compra
+
+audit.audit_cuadres_gold
+audit.audit_resumen_gold
+
+meta.run_info
+meta.input_files
+meta.gold_detail_runs
+meta.gold_view_runs
+meta.gold_export_runs
+meta.gold_pipeline_runs
+```
+
+La vista `gold.vw_detalle_contrato_15min` existe para trazabilidad y consultas filtradas. No debe usarse rutinariamente con `COUNT(*)` global ni exportarse completa sin un flujo específico.
+
+---
+
+## 16. Comandos disponibles
+
+### 16.1 Ver ayuda general
 
 ```cmd
 difcompra --help
 ```
 
-### 14.2 Inspeccionar entradas
+### 16.2 Inspeccionar entradas
 
 ```cmd
 difcompra inspeccionar-entradas --periodo 202601
 ```
 
-### 14.3 Construir bronze de diccionarios anuales de contratos
+### 16.3 Construir bronze de diccionarios anuales de contratos
 
 ```cmd
 difcompra construir-bronze-contract-mappings --anio 2026 --overwrite
 ```
 
-### 14.4 Construir bronze de contratos regulados
+### 16.4 Construir bronze de contratos regulados
 
 ```cmd
 difcompra construir-bronze-contratos --anio 2026 --overwrite
 ```
 
-### 14.5 Construir bronze de factores de referenciación
+### 16.5 Construir bronze de factores de referenciación
 
 ```cmd
 difcompra construir-bronze-fr --semestre 2026S1 --overwrite
 ```
 
-### 14.6 Construir bronze de mappings semestrales
+### 16.6 Construir bronze de mappings semestrales
 
 ```cmd
 difcompra construir-bronze-mappings --semestre 2026S1 --overwrite
 ```
 
-### 14.7 Construir bronze de factores de pérdida
+### 16.7 Construir bronze de factores de pérdida
 
 ```cmd
 difcompra construir-bronze-fp --periodo 202601 --overwrite
 ```
 
-### 14.8 Construir bronze de costos marginales
+### 16.8 Construir bronze de costos marginales
 
 ```cmd
 difcompra construir-bronze-cmg --periodo 202601 --overwrite
 ```
 
-### 14.9 Construir bronze de balance valorizado
+### 16.9 Construir bronze de balance valorizado
 
 ```cmd
 difcompra construir-bronze-balance --periodo 202601 --overwrite
 ```
 
-### 14.10 Ejecutar orquestador bronze completo
+### 16.10 Ejecutar orquestador bronze completo
 
 ```cmd
 difcompra construir-bronze-periodo --periodo 202601 --overwrite
 ```
 
-### 14.11 Construir silver de contratos
+### 16.11 Construir silver de contratos
 
 ```cmd
 difcompra construir-silver-contratos --periodo 202601 --overwrite
 ```
 
-### 14.12 Construir silver de balance mapeado
+### 16.12 Construir silver de balance mapeado
 
 ```cmd
 difcompra construir-silver-balance --periodo 202601 --overwrite
 ```
 
-### 14.13 Construir silver de base de compra
+### 16.13 Construir silver de base de compra
 
 ```cmd
 difcompra construir-silver-base-compra --periodo 202601 --overwrite
 ```
 
-### 14.14 Construir silver de cobertura contratos-balance
+### 16.14 Construir silver de cobertura contratos-balance
 
 ```cmd
 difcompra construir-silver-cobertura --periodo 202601 --overwrite
 ```
 
-### 14.15 Ejecutar orquestador silver completo
+### 16.15 Ejecutar orquestador silver completo
 
 ```cmd
 difcompra construir-silver-periodo --periodo 202601 --overwrite
 ```
 
-### 14.16 Ejecutar flujo completo disponible hasta silver
+### 16.16 Construir gold database
+
+```cmd
+difcompra construir-gold-database --periodo 202601 --overwrite
+```
+
+### 16.17 Construir gold detalle/base valorizada
+
+```cmd
+difcompra construir-gold-detalle --periodo 202601 --overwrite
+```
+
+### 16.18 Construir gold views
+
+```cmd
+difcompra construir-gold-views --periodo 202601 --overwrite
+```
+
+### 16.19 Ejecutar auditoría gold
+
+```cmd
+difcompra construir-gold-auditoria --periodo 202601 --overwrite
+```
+
+### 16.20 Exportar gold
+
+```cmd
+difcompra construir-gold-exports --periodo 202601 --overwrite
+```
+
+Opciones útiles:
+
+```cmd
+difcompra construir-gold-exports --periodo 202601 --overwrite --sin-excel
+difcompra construir-gold-exports --periodo 202601 --overwrite --sin-csv
+difcompra construir-gold-exports --periodo 202601 --overwrite --sin-parquet
+```
+
+### 16.21 Ejecutar orquestador gold completo
+
+```cmd
+difcompra construir-gold --periodo 202601 --overwrite
+```
+
+Opciones útiles:
+
+```cmd
+difcompra construir-gold --periodo 202601 --overwrite --sin-exports
+difcompra construir-gold --periodo 202601 --overwrite --sin-excel
+difcompra construir-gold --periodo 202601 --overwrite --continuar-si-falla
+```
+
+### 16.22 Ejecutar flujo completo disponible hasta gold
 
 ```cmd
 difcompra construir-bronze-periodo --periodo 202601 --overwrite
 difcompra construir-silver-periodo --periodo 202601 --overwrite
+difcompra construir-gold --periodo 202601 --overwrite
 ```
 
 ---
 
-## 15. Outputs silver esperados para 202601
+## 17. Outputs esperados
+
+### 17.1 Outputs silver esperados para 202601
 
 ```text
 data/silver/monthly/2026/202601/contratos_regulados_prorrata_mensual.parquet
@@ -1059,9 +1334,44 @@ data/silver/monthly/2026/202601/base_compra_grupo_15min.parquet
 data/silver/monthly/2026/202601/cobertura_contratos_balance.parquet
 ```
 
+### 17.2 Outputs gold esperados para 202601
+
+Base DuckDB mensual:
+
+```text
+warehouse/monthly/2026/202601/diferencias_compra_202601.duckdb
+```
+
+Exports controlados:
+
+```text
+data/gold/monthly/2026/202601/exports/resultado_por_contrato_202601.parquet
+data/gold/monthly/2026/202601/exports/resultado_por_contrato_202601.csv
+data/gold/monthly/2026/202601/exports/resultado_por_suministrador_202601.parquet
+data/gold/monthly/2026/202601/exports/resultado_por_suministrador_202601.csv
+data/gold/monthly/2026/202601/exports/resultado_por_distribuidora_202601.parquet
+data/gold/monthly/2026/202601/exports/resultado_por_distribuidora_202601.csv
+data/gold/monthly/2026/202601/exports/resultado_por_grupo_balance_202601.parquet
+data/gold/monthly/2026/202601/exports/resultado_por_grupo_balance_202601.csv
+data/gold/monthly/2026/202601/exports/resultado_por_sistema_202601.parquet
+data/gold/monthly/2026/202601/exports/resultado_por_sistema_202601.csv
+data/gold/monthly/2026/202601/exports/resultado_por_nudo_nacional_202601.parquet
+data/gold/monthly/2026/202601/exports/resultado_por_nudo_nacional_202601.csv
+data/gold/monthly/2026/202601/exports/resultado_por_barra_retiro_202601.parquet
+data/gold/monthly/2026/202601/exports/resultado_por_barra_retiro_202601.csv
+data/gold/monthly/2026/202601/exports/resultado_por_barra_compra_202601.parquet
+data/gold/monthly/2026/202601/exports/resultado_por_barra_compra_202601.csv
+data/gold/monthly/2026/202601/exports/audit_resumen_gold_202601.parquet
+data/gold/monthly/2026/202601/exports/audit_resumen_gold_202601.csv
+data/gold/monthly/2026/202601/exports/audit_cuadres_gold_202601.parquet
+data/gold/monthly/2026/202601/exports/audit_cuadres_gold_202601.csv
+data/gold/monthly/2026/202601/exports/resumen_gold_202601.json
+data/gold/monthly/2026/202601/exports/resumen_gold_202601.xlsx
+```
+
 ---
 
-## 16. Evidencia de ejecución
+## 18. Evidencia de ejecución
 
 Cada builder genera evidencia en `runs/`.
 
@@ -1082,19 +1392,20 @@ reports/
 exports/
 ```
 
-Ejemplo de manifest bronze mensual:
+Ejemplos de manifests:
 
 ```text
 runs/2026/202601/run_YYYYMMDD_HHMMSS/manifest/bronze_period_builder_202601.json
-```
-
-Ejemplo de manifest silver mensual:
-
-```text
 runs/2026/202601/run_YYYYMMDD_HHMMSS/manifest/silver_periodo_202601.json
+runs/2026/202601/run_YYYYMMDD_HHMMSS/manifest/gold_database_202601.json
+runs/2026/202601/run_YYYYMMDD_HHMMSS/manifest/gold_detalle_calculo_202601.json
+runs/2026/202601/run_YYYYMMDD_HHMMSS/manifest/gold_views_202601.json
+runs/2026/202601/run_YYYYMMDD_HHMMSS/manifest/gold_auditoria_202601.json
+runs/2026/202601/run_YYYYMMDD_HHMMSS/manifest/gold_exports_202601.json
+runs/2026/202601/run_YYYYMMDD_HHMMSS/manifest/gold_builder_202601.json
 ```
 
-Ejemplo de reportes auxiliares de cobertura:
+Ejemplos de reportes auxiliares de cobertura:
 
 ```text
 runs/2026/202601/run_YYYYMMDD_HHMMSS/reports/cobertura_contratos_balance_202601.csv
@@ -1104,7 +1415,7 @@ runs/2026/202601/run_YYYYMMDD_HHMMSS/reports/cobertura_solo_base_compra_202601.c
 
 ---
 
-## 17. Hash SHA-256
+## 19. Hash SHA-256
 
 El hash SHA-256 permite registrar una huella digital de un archivo fuente.
 
@@ -1130,7 +1441,7 @@ En archivos de varios GB, calcular hash puede demorar más.
 
 ---
 
-## 18. Política de signos
+## 20. Política de signos
 
 Bronze conserva los valores originales:
 
@@ -1150,7 +1461,7 @@ Esta decisión permite conservar trazabilidad del dato original y, al mismo tiem
 
 ---
 
-## 19. Modelo conceptual del cálculo
+## 21. Modelo conceptual del cálculo
 
 El flujo conceptual es:
 
@@ -1167,28 +1478,24 @@ CMg en barra de compra / nudo nacional
     ↓
 base de compra por grupo balance
     ↓
+valorización de compra en nudo
+    ↓
 prorrata contractual por grupo balance
     ↓
-valorización de compra por contrato
+energía y valorización por contrato
     ↓
 diferencia entre valorización de retiro y valorización de compra
     ↓
-resultado por contrato, distribuidora y suministrador
+resultado por contrato, distribuidora, suministrador y dimensiones técnicas
 ```
 
-Hasta silver, el flujo queda preparado hasta:
-
-```text
-base de compra por grupo balance
-```
-
-La aplicación de prorrata sobre el detalle y el cálculo económico final corresponden a gold.
+Gold materializa la base valorizada por grupo balance y construye resultados agregados por contrato y dimensiones relevantes.
 
 ---
 
-## 20. Fórmulas vigentes por capa
+## 22. Fórmulas vigentes por capa
 
-### 20.1 Silver
+### 22.1 Silver
 
 ```text
 energia_retiro_kwh =
@@ -1207,7 +1514,16 @@ energia_compra_nudo_kwh =
     energia_retiro_ref_kwh * factor_perdida_energia
 ```
 
-### 20.2 Gold futura
+### 22.2 Gold
+
+Primero se valoriza la compra a nivel de base, antes de aplicar prorrata contractual:
+
+```text
+valor_compra_nudo_clp =
+    energia_compra_nudo_kwh * cmg_compra_clp_kwh
+```
+
+Luego se aplica la prorrata contractual:
 
 ```text
 energia_retiro_contrato_kwh =
@@ -1220,17 +1536,19 @@ energia_compra_contrato_kwh =
     energia_compra_nudo_kwh * prorrata_grupo_balance
 
 valor_compra_contrato_clp =
-    energia_compra_contrato_kwh * cmg_compra_clp_kwh
+    valor_compra_nudo_clp * prorrata_grupo_balance
 
 diferencia_compra_clp =
     valor_retiro_contrato_clp - valor_compra_contrato_clp
 ```
 
+Esta formulación evita recalcular innecesariamente la valorización de compra por cada contrato cuando el valor de compra a nivel de nudo no depende del contrato.
+
 ---
 
-## 21. Validaciones principales
+## 23. Validaciones principales
 
-### 21.1 Validaciones bronze
+### 23.1 Validaciones bronze
 
 Bronze ejecuta validaciones como:
 
@@ -1245,7 +1563,7 @@ Bronze ejecuta validaciones como:
 - cantidad de registros procesados;
 - advertencias por valores atípicos.
 
-### 21.2 Validaciones silver
+### 23.2 Validaciones silver
 
 Silver ejecuta validaciones como:
 
@@ -1264,41 +1582,71 @@ Silver ejecuta validaciones como:
 - conservación de energía y valor después de aplicar FR;
 - cobertura contratos-balance por `nombre_corto_balance`.
 
+### 23.3 Validaciones gold
+
+Gold ejecuta validaciones como:
+
+- existencia de la base DuckDB mensual;
+- existencia de objetos `silver`, `gold`, `audit` y `meta`;
+- columnas obligatorias;
+- consistencia del período;
+- cobertura contratos-balance;
+- suma de prorratas por grupo;
+- ausencia de nulos críticos;
+- fórmula de `valor_compra_nudo_clp`;
+- fórmula de `diferencia_compra_clp`;
+- conservación silver → gold base;
+- conservación gold base → resultado por contrato;
+- conservación resultado por contrato → vistas resumen;
+- detección de valores atípicos;
+- registro de auditoría en `audit.audit_cuadres_gold` y `audit.audit_resumen_gold`.
+
 Errores críticos detienen la ejecución.
 
 Advertencias no detienen la ejecución, pero deben revisarse.
 
 ---
 
-## 22. Advertencias frecuentes
+## 24. Advertencias frecuentes
 
-### 22.1 CMg igual a cero
+### 24.1 CMg igual a cero
 
 Indica que existen registros con costo marginal igual a cero.
 
 Debe revisarse, pero no necesariamente corresponde a error.
 
-### 22.2 CMg negativo
+### 24.2 CMg negativo
 
 Indica que existen registros con costo marginal negativo.
 
 Debe revisarse técnicamente.
 
-### 22.3 Nombre corto no canónico
+### 24.3 Nombre corto no canónico
 
 Advertencia generada en diccionarios de suministradores cuando el campo `nombre_corto` no viene en formato técnico canónico.
 
 Esta advertencia no altera el valor original. Solo informa que la versión técnica `nombre_corto_norm` difiere del campo original.
 
-### 22.4 Energía de balance igual a cero
+### 24.4 Energía de balance igual a cero
 
 En cobertura silver puede aparecer una advertencia por grupos con base de compra y energía referenciada igual a cero.
 
 Debe revisarse, pero no necesariamente implica error si el grupo tiene estructura de balance sin consumo neto efectivo en el período.
 
+### 24.5 Detalle contractual masivo
+
+La vista `gold.vw_detalle_contrato_15min` puede representar cientos de millones de filas.
+
+Regla operativa:
+
+```text
+No ejecutar SELECT COUNT(*) global sobre gold.vw_detalle_contrato_15min.
+No exportar la vista completa sin un flujo específico y filtrado.
+```
+
 ---
 
-## 23. Archivos que no deben versionarse
+## 25. Archivos que no deben versionarse
 
 No deben subirse a Git:
 
@@ -1312,6 +1660,7 @@ warehouse/
 scratch/
 *.parquet
 *.duckdb
+*.duckdb.wal
 *.log
 archivos CSV grandes
 archivos Excel fuente
@@ -1333,7 +1682,7 @@ Los diccionarios ubicados en `config/mappings/` sí deben versionarse.
 
 ---
 
-## 24. Instalación
+## 26. Instalación
 
 Crear entorno virtual:
 
@@ -1361,29 +1710,59 @@ difcompra --help
 
 ---
 
-## 25. Validación rápida de outputs
+## 27. Validación rápida de outputs
 
-### 25.1 Verificar salidas silver
+### 27.1 Verificar salidas silver
 
 ```cmd
 python -c "from pathlib import Path; files=[r'data\silver\monthly\2026\202601\contratos_regulados_prorrata_mensual.parquet', r'data\silver\monthly\2026\202601\balance_regulado_mapeado_15min.parquet', r'data\silver\monthly\2026\202601\base_compra_grupo_15min.parquet', r'data\silver\monthly\2026\202601\cobertura_contratos_balance.parquet']; [print(('OK' if Path(f).exists() else 'MISSING'), f) for f in files]"
 ```
 
-### 25.2 Verificar filas principales
+### 27.2 Verificar filas principales silver
 
 ```cmd
 python -c "import polars as pl; files=[r'data\silver\monthly\2026\202601\contratos_regulados_prorrata_mensual.parquet', r'data\silver\monthly\2026\202601\balance_regulado_mapeado_15min.parquet', r'data\silver\monthly\2026\202601\base_compra_grupo_15min.parquet', r'data\silver\monthly\2026\202601\cobertura_contratos_balance.parquet']; [print(f, pl.scan_parquet(f).select(pl.len().alias('filas')).collect().item(), 'filas') for f in files]"
 ```
 
-### 25.3 Verificar cobertura contratos-balance
+### 27.3 Verificar cobertura contratos-balance
 
 ```cmd
 python -c "import polars as pl; p=r'data\silver\monthly\2026\202601\cobertura_contratos_balance.parquet'; df=pl.read_parquet(p); print(df.group_by('estado_cobertura').agg(pl.len().alias('grupos')).sort('estado_cobertura'))"
 ```
 
+### 27.4 Verificar objetos DuckDB gold
+
+```cmd
+python -c "import duckdb; con=duckdb.connect(r'warehouse\monthly\2026\202601\diferencias_compra_202601.duckdb'); print(con.execute(\"SELECT table_schema, table_name, table_type FROM information_schema.tables WHERE table_schema IN ('silver','gold','audit','meta') ORDER BY table_schema, table_name\").fetchall()); con.close()"
+```
+
+### 27.5 Verificar último estado del pipeline gold
+
+```cmd
+python -c "import duckdb; con=duckdb.connect(r'warehouse\monthly\2026\202601\diferencias_compra_202601.duckdb'); print(con.execute('SELECT run_id, periodo, status, stages_count, failed_stages, skipped_stages, critical_errors, warnings, elapsed_seconds FROM meta.gold_pipeline_runs ORDER BY created_at DESC LIMIT 1').fetchall()); con.close()"
+```
+
+### 27.6 Verificar auditoría gold
+
+```cmd
+python -c "import duckdb; con=duckdb.connect(r'warehouse\monthly\2026\202601\diferencias_compra_202601.duckdb'); print(con.execute('SELECT status, critical_errors, warnings, ok_checks, total_checks FROM audit.audit_resumen_gold ORDER BY created_at DESC LIMIT 1').fetchall()); con.close()"
+```
+
+### 27.7 Verificar resumen económico gold
+
+```cmd
+python -c "import duckdb; con=duckdb.connect(r'warehouse\monthly\2026\202601\diferencias_compra_202601.duckdb'); print(con.execute('SELECT COUNT(*) AS filas, SUM(valor_retiro_contrato_clp) AS retiro, SUM(valor_compra_contrato_clp) AS compra, SUM(diferencia_compra_clp) AS diferencia FROM gold.vw_resultado_por_contrato').fetchall()); con.close()"
+```
+
+### 27.8 Verificar exports gold
+
+```cmd
+dir data\gold\monthly\2026\202601\exports
+```
+
 ---
 
-## 26. Calidad de código
+## 28. Calidad de código
 
 Comandos recomendados:
 
@@ -1401,9 +1780,15 @@ git status --short
 git diff --cached --name-status
 ```
 
+Para evitar agregar datos accidentalmente:
+
+```cmd
+git status --short | findstr /I "warehouse runs data\\gold data\\silver data\\bronze .duckdb .parquet .csv .xlsx"
+```
+
 ---
 
-## 27. Flujo Git recomendado
+## 29. Flujo Git recomendado
 
 Crear rama feature desde `dev`:
 
@@ -1419,7 +1804,7 @@ Revisar archivos modificados:
 git status --short
 ```
 
-Agregar solo código y configuración:
+Agregar solo código, configuración y documentación:
 
 ```cmd
 git add src
@@ -1452,89 +1837,94 @@ base: dev
 compare: feature/nombre-de-la-fase
 ```
 
-Para la rama actual de silver:
+Para la rama de gold:
 
 ```text
 base: dev
-compare: feature/silver-layer
+compare: feature/gold-layer
 ```
 
 Título sugerido:
 
 ```text
-feat: add silver data preparation layer
+feat: add gold calculation pipeline
 ```
 
 ---
 
-## 28. Próxima etapa: gold
+## 30. Próxima etapa: reporting layer
 
-La próxima etapa del proyecto es construir la capa `gold`.
+La siguiente etapa del proyecto es construir una capa formal de reportes a partir de los resultados auditados de `gold`.
+
+Rama sugerida:
+
+```text
+feature/reports-layer
+```
 
 Objetivo:
 
-Calcular los resultados económicos finales de Diferencias por Compra a partir de:
+Generar reportes finales profesionales, trazables y auditables para revisión técnica, uso interno y eventual presentación a contrapartes.
+
+La capa de reportes deberá consumir principalmente:
 
 ```text
-data/silver/monthly/{anio}/{periodo}/base_compra_grupo_15min.parquet
-data/silver/monthly/{anio}/{periodo}/contratos_regulados_prorrata_mensual.parquet
+warehouse/monthly/{anio}/{periodo}/diferencias_compra_{periodo}.duckdb
+gold.vw_resultado_por_contrato
+gold.vw_resultado_por_suministrador
+gold.vw_resultado_por_distribuidora
+gold.vw_resultado_por_grupo_balance
+gold.vw_resultado_por_sistema
+gold.vw_resultado_por_nudo_nacional
+gold.vw_resultado_por_barra_retiro
+gold.vw_resultado_por_barra_compra
+audit.audit_resumen_gold
+audit.audit_cuadres_gold
 ```
 
-Gold deberá:
-
-- cruzar base de compra con contratos por `nombre_corto_balance`;
-- aplicar `prorrata_grupo_balance`;
-- calcular energía de retiro por contrato;
-- calcular valorización de retiro por contrato;
-- calcular energía de compra por contrato;
-- calcular valorización de compra por contrato;
-- calcular Diferencia por Compra;
-- generar agregaciones;
-- generar auditorías de conservación;
-- preparar insumos para reportes finales.
-
-Salidas gold esperadas conceptualmente:
+Salidas esperadas conceptualmente:
 
 ```text
-data/gold/monthly/{anio}/{periodo}/resultados_por_contrato.parquet
-data/gold/monthly/{anio}/{periodo}/resultados_por_distribuidora.parquet
-data/gold/monthly/{anio}/{periodo}/resultados_por_suministrador.parquet
-data/gold/monthly/{anio}/{periodo}/resultados_por_grupo_balance.parquet
-data/gold/monthly/{anio}/{periodo}/auditoria_cuadres.parquet
+reports/monthly/{anio}/{periodo}/reporte_diferencias_compra_{periodo}.xlsx
+reports/monthly/{anio}/{periodo}/reporte_diferencias_compra_{periodo}.pdf
+reports/monthly/{anio}/{periodo}/anexos_auditoria_{periodo}.xlsx
+runs/{anio}/{periodo}/{run_id}/manifest/reports_{periodo}.json
+runs/{anio}/{periodo}/{run_id}/logs/reports_{periodo}.log
 ```
 
-El detalle 15-minuto por contrato podría generarse como salida opcional si el tamaño lo permite o si se requiere evidencia específica.
+La definición exacta del reporte debe mantener consistencia con la capa `gold` y no recalcular resultados fuera del motor validado. Los reportes deben presentar, no redefinir, el cálculo.
 
 ---
 
-## 29. Glosario
+## 31. Glosario
 
-| Término                  | Definición                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| Diferencias por Compra   | Diferencia entre valorización de retiros en punto de retiro y valorización en punto de compra. |
-| Balance valorizado       | Archivo mensual con medidas y valorizaciones asociadas a retiros.                              |
-| CMg                      | Costo marginal utilizado para valorización.                                                    |
-| Factor de Referenciación | Factor que reparte un punto de retiro hacia nudos nacionales.                                  |
-| Factor de Pérdida        | Factor mensual por sistema utilizado para ajustar energía hacia punto de compra.               |
-| Punto de retiro armonización | Punto de retiro utilizado en las tablas de Armonización Tarifaria.                         |
-| Nudo nacional            | Nudo resultante de la referenciación para valorización de compra.                              |
-| Barra CMg                | Nomenclatura técnica usada para cruzar con el archivo de costos marginales.                    |
-| Suministrador actual     | Empresa generadora vigente informada por la distribuidora para contratos regulados.            |
-| Coordinado estandarizado | Versión formal del suministrador definida mediante diccionario maestro.                        |
-| Grupo balance base       | Código derivado de la distribuidora para construir el nexo con el balance.                     |
-| Grupo balance override   | Excepción por distribuidora y licitación.                                                      |
-| Grupo balance final      | Resultado entre grupo base y override.                                                         |
-| Nombre corto balance     | Llave construida para cruzar contratos con `Nombre_Corto` del balance valorizado.              |
-| Nombre corto suministrador | Nombre corto del coordinado suministrador.                                                   |
-| raw                      | Capa de archivos fuente intactos.                                                              |
-| bronze                   | Capa técnica inicial en Parquet.                                                               |
-| silver                   | Capa preparada, cruzable, mapeada y validada.                                                   |
-| gold                     | Capa de resultados finales.                                                                    |
-| run_id                   | Identificador único de ejecución.                                                              |
+| Término | Definición |
+| ------- | ---------- |
+| Diferencias por Compra | Diferencia entre valorización de retiros en punto de retiro y valorización en punto de compra. |
+| Balance valorizado | Archivo mensual con medidas y valorizaciones asociadas a retiros. |
+| CMg | Costo marginal utilizado para valorización. |
+| Factor de Referenciación | Factor que reparte un punto de retiro hacia nudos nacionales. |
+| Factor de Pérdida | Factor mensual por sistema utilizado para ajustar energía hacia punto de compra. |
+| Punto de retiro armonización | Punto de retiro utilizado en las tablas de Armonización Tarifaria. |
+| Nudo nacional | Nudo resultante de la referenciación para valorización de compra. |
+| Barra CMg | Nomenclatura técnica usada para cruzar con el archivo de costos marginales. |
+| Suministrador actual | Empresa generadora vigente informada por la distribuidora para contratos regulados. |
+| Coordinado estandarizado | Versión formal del suministrador definida mediante diccionario maestro. |
+| Grupo balance base | Código derivado de la distribuidora para construir el nexo con el balance. |
+| Grupo balance override | Excepción por distribuidora y licitación. |
+| Grupo balance final | Resultado entre grupo base y override. |
+| Nombre corto balance | Llave construida para cruzar contratos con `Nombre_Corto` del balance valorizado. |
+| Nombre corto suministrador | Nombre corto del coordinado suministrador. |
+| raw | Capa de archivos fuente intactos. |
+| bronze | Capa técnica inicial en Parquet. |
+| silver | Capa preparada, cruzable, mapeada y validada. |
+| gold | Capa de resultados económicos, vistas analíticas, auditoría y exports. |
+| warehouse | Base analítica mensual DuckDB y futura zona de consolidación histórica. |
+| run_id | Identificador único de ejecución. |
 
 ---
 
-## 30. Resumen
+## 32. Resumen
 
 Este repositorio implementa una arquitectura de datos por capas para automatizar el cálculo de Diferencias por Compra.
 
@@ -1542,6 +1932,8 @@ La capa `bronze` transforma insumos mensuales, semestrales y anuales a Parquet c
 
 La capa `silver` prepara la información de cálculo, aplicando diccionarios, mappings, factores de referenciación, factores de pérdida, CMg de compra y controles de cobertura.
 
-La próxima etapa es `gold`, donde se calcularán las Diferencias por Compra finales, sus agregaciones, auditorías y reportes.
+La capa `gold` calcula la base valorizada, aplica prorratas contractuales, genera vistas analíticas, ejecuta auditoría integral y exporta resultados controlados.
+
+La próxima etapa es la capa formal de reportes, cuyo objetivo será presentar los resultados auditados de `gold` en formatos profesionales y revisables.
 
 El objetivo final es disponer de una automatización mensual reproducible, auditable y técnicamente defendible.
