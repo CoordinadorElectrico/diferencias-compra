@@ -38,9 +38,29 @@ from diferencias_compra.bronze.mappings import (
     build_bronze_mappings,
     render_bronze_mappings_report,
 )
-from diferencias_compra.silver.contratos import (
-    build_silver_contratos,
-    render_silver_contratos_report,
+from diferencias_compra.gold.auditoria import (
+    build_gold_auditoria,
+    render_gold_auditoria_report,
+)
+from diferencias_compra.gold.builder import (
+    build_gold_layer,
+    render_gold_layer_report,
+)
+from diferencias_compra.gold.database import (
+    build_gold_database,
+    render_gold_database_report,
+)
+from diferencias_compra.gold.detalle_calculo import (
+    build_gold_detalle_calculo,
+    render_gold_detalle_calculo_report,
+)
+from diferencias_compra.gold.exports import (
+    build_gold_exports,
+    render_gold_exports_report,
+)
+from diferencias_compra.gold.views import (
+    build_gold_views,
+    render_gold_views_report,
 )
 from diferencias_compra.silver.balance_mapeado import (
     build_silver_balance_mapeado,
@@ -50,14 +70,19 @@ from diferencias_compra.silver.base_compra import (
     build_silver_base_compra,
     render_silver_base_compra_report,
 )
-from diferencias_compra.silver.cobertura_contratos_balance import (
-    build_silver_cobertura_contratos_balance,
-    render_silver_cobertura_contratos_balance_report,
-)
 from diferencias_compra.silver.builder import (
     build_silver_periodo,
     render_silver_periodo_report,
 )
+from diferencias_compra.silver.cobertura_contratos_balance import (
+    build_silver_cobertura_contratos_balance,
+    render_silver_cobertura_contratos_balance_report,
+)
+from diferencias_compra.silver.contratos import (
+    build_silver_contratos,
+    render_silver_contratos_report,
+)
+
 
 app = typer.Typer(
     name="difcompra",
@@ -72,6 +97,22 @@ def main() -> None:
     Automatización trazable y auditable del cálculo mensual de Diferencias por Compra.
     """
     return None
+
+
+def _raise_if_report_failed(report: dict) -> None:
+    """
+    Finaliza la ejecución CLI con código 1 cuando un reporte de etapa declara error.
+
+    Se usa en etapas nuevas para evitar repetir lógica de control y para soportar
+    reportes que declaran falla mediante `summary.status` o mediante conteo de
+    errores críticos.
+    """
+    summary = report.get("summary", {})
+    status = summary.get("status")
+    critical_errors = int(summary.get("critical_errors", 0) or 0)
+
+    if status == "fail" or critical_errors > 0:
+        raise typer.Exit(code=1)
 
 
 @app.command("inspeccionar-entradas")
@@ -467,6 +508,7 @@ def construir_silver_contratos(
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
 
+
 @app.command("construir-silver-balance")
 def construir_silver_balance(
     periodo: str = typer.Option(
@@ -506,6 +548,7 @@ def construir_silver_balance(
 
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
+
 
 @app.command("construir-silver-base-compra")
 def construir_silver_base_compra(
@@ -549,6 +592,7 @@ def construir_silver_base_compra(
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
 
+
 @app.command("construir-silver-cobertura")
 def construir_silver_cobertura(
     periodo: str = typer.Option(
@@ -589,6 +633,7 @@ def construir_silver_cobertura(
 
     if report["summary"]["critical_errors"] > 0:
         raise typer.Exit(code=1)
+
 
 @app.command("construir-silver-periodo")
 def construir_silver_periodo(
@@ -642,6 +687,345 @@ def construir_silver_periodo(
         or report["summary"]["missing_outputs"] > 0
     ):
         raise typer.Exit(code=1)
+
+
+@app.command("construir-gold-database")
+def construir_gold_database(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe la base DuckDB mensual gold si corresponde.",
+    ),
+) -> None:
+    """
+    Crea la base DuckDB mensual de gold y registra vistas silver, metadata y checks base.
+
+    Esta etapa crea la estructura analítica del mes:
+
+    - warehouse/monthly/{anio}/{periodo}/diferencias_compra_{periodo}.duckdb;
+    - esquemas silver, gold, audit y meta;
+    - vistas silver sobre Parquet;
+    - metadata de archivos de entrada;
+    - validaciones iniciales de disponibilidad y consistencia.
+
+    Esta etapa no calcula resultados finales.
+    """
+    report = build_gold_database(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+    )
+    render_gold_database_report(report)
+    _raise_if_report_failed(report)
+
+
+@app.command("construir-gold-detalle")
+def construir_gold_detalle(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe la tabla gold base valorizada y la vista contractual si ya existen.",
+    ),
+) -> None:
+    """
+    Construye la base gold valorizada y la vista contractual no materializada.
+
+    Esta etapa:
+
+    - materializa gold.fact_base_compra_valorizada_15min;
+    - calcula valor_compra_nudo_clp;
+    - crea gold.vw_detalle_contrato_15min como vista, no como tabla;
+    - estima la expansión contractual 15-minuto;
+    - evita materializar por defecto cientos de millones de filas.
+
+    Esta etapa es la base del cálculo económico final.
+    """
+    report = build_gold_detalle_calculo(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+        verbose=True,
+    )
+    render_gold_detalle_calculo_report(report)
+    _raise_if_report_failed(report)
+
+
+@app.command("construir-gold-views")
+def construir_gold_views(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe las vistas gold analíticas si ya existen.",
+    ),
+) -> None:
+    """
+    Construye las vistas analíticas agregadas de la capa gold.
+
+    Crea, entre otras:
+
+    - gold.vw_resultado_por_contrato;
+    - gold.vw_resultado_por_suministrador;
+    - gold.vw_resultado_por_distribuidora;
+    - gold.vw_resultado_por_grupo_balance;
+    - gold.vw_resultado_por_sistema;
+    - gold.vw_resultado_por_nudo_nacional;
+    - gold.vw_resultado_por_barra_retiro;
+    - gold.vw_resultado_por_barra_compra.
+
+    No materializa el detalle contractual 15-minuto masivo.
+    """
+    report = build_gold_views(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+        verbose=True,
+    )
+    render_gold_views_report(report)
+    _raise_if_report_failed(report)
+
+
+@app.command("construir-gold-auditoria")
+def construir_gold_auditoria(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe registros previos de auditoría gold para el período.",
+    ),
+) -> None:
+    """
+    Ejecuta la auditoría integral de la capa gold.
+
+    Valida:
+
+    - existencia de objetos silver, gold, audit y meta;
+    - consistencia del período;
+    - cobertura contratos-balance;
+    - suma de prorratas;
+    - fórmulas principales;
+    - conservación silver -> gold;
+    - conservación gold -> contrato;
+    - conservación contrato -> vistas resumen;
+    - nulos críticos y valores atípicos.
+
+    Registra resultados en:
+
+    - audit.audit_cuadres_gold;
+    - audit.audit_resumen_gold.
+    """
+    report = build_gold_auditoria(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+        verbose=True,
+    )
+    render_gold_auditoria_report(report)
+    _raise_if_report_failed(report)
+
+
+@app.command("construir-gold-exports")
+def construir_gold_exports(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe los artefactos gold exportados para el período.",
+    ),
+    export_csv: bool = typer.Option(
+        True,
+        "--csv/--sin-csv",
+        help="Exporta o no exporta archivos CSV con separador ';'.",
+    ),
+    export_parquet: bool = typer.Option(
+        True,
+        "--parquet/--sin-parquet",
+        help="Exporta o no exporta archivos Parquet.",
+    ),
+    export_excel: bool = typer.Option(
+        True,
+        "--excel/--sin-excel",
+        help="Exporta o no exporta el Excel ejecutivo de resumen.",
+    ),
+) -> None:
+    """
+    Exporta resultados controlados de la capa gold.
+
+    Exporta vistas agregadas y auditorías en:
+
+    - data/gold/monthly/{anio}/{periodo}/exports/
+
+    Por decisión de arquitectura, no exporta ni materializa:
+
+    - gold.vw_detalle_contrato_15min;
+    - gold.fact_diferencias_compra_detalle.
+
+    El detalle contractual 15-minuto debe consultarse desde DuckDB o exportarse
+    mediante un flujo específico, explícito y filtrado.
+    """
+    report = build_gold_exports(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+        export_csv=export_csv,
+        export_parquet=export_parquet,
+        export_excel=export_excel,
+        verbose=True,
+    )
+    render_gold_exports_report(report)
+    _raise_if_report_failed(report)
+
+
+@app.command("construir-gold")
+def construir_gold(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe objetos y artefactos gold existentes.",
+    ),
+    ejecutar_database: bool = typer.Option(
+        True,
+        "--database/--sin-database",
+        help="Ejecuta u omite la etapa gold.database.",
+    ),
+    ejecutar_detalle: bool = typer.Option(
+        True,
+        "--detalle/--sin-detalle",
+        help="Ejecuta u omite la etapa gold.detalle_calculo.",
+    ),
+    ejecutar_views: bool = typer.Option(
+        True,
+        "--views/--sin-views",
+        help="Ejecuta u omite la etapa gold.views.",
+    ),
+    ejecutar_auditoria: bool = typer.Option(
+        True,
+        "--auditoria/--sin-auditoria",
+        help="Ejecuta u omite la etapa gold.auditoria.",
+    ),
+    ejecutar_exports: bool = typer.Option(
+        True,
+        "--exports/--sin-exports",
+        help="Ejecuta u omite la etapa gold.exports.",
+    ),
+    export_csv: bool = typer.Option(
+        True,
+        "--csv/--sin-csv",
+        help="Exporta o no exporta archivos CSV.",
+    ),
+    export_parquet: bool = typer.Option(
+        True,
+        "--parquet/--sin-parquet",
+        help="Exporta o no exporta archivos Parquet.",
+    ),
+    export_excel: bool = typer.Option(
+        True,
+        "--excel/--sin-excel",
+        help="Exporta o no exporta el Excel ejecutivo.",
+    ),
+    continuar_si_falla: bool = typer.Option(
+        False,
+        "--continuar-si-falla",
+        help=(
+            "Continúa ejecutando las siguientes etapas aunque una etapa anterior falle. "
+            "Por defecto se detiene ante el primer error crítico."
+        ),
+    ),
+) -> None:
+    """
+    Ejecuta el pipeline integral de la capa gold para un período mensual.
+
+    Orden de ejecución:
+
+    1. gold.database;
+    2. gold.detalle_calculo;
+    3. gold.views;
+    4. gold.auditoria;
+    5. gold.exports.
+
+    Este comando es la forma oficial de construir gold desde la CLI.
+    """
+    report = build_gold_layer(
+        periodo=periodo,
+        root=root,
+        overwrite=overwrite,
+        run_database=ejecutar_database,
+        run_detalle=ejecutar_detalle,
+        run_views=ejecutar_views,
+        run_auditoria=ejecutar_auditoria,
+        run_exports=ejecutar_exports,
+        export_csv=export_csv,
+        export_parquet=export_parquet,
+        export_excel=export_excel,
+        stop_on_failure=not continuar_si_falla,
+        verbose=True,
+    )
+    render_gold_layer_report(report)
+    _raise_if_report_failed(report)
+
 
 if __name__ == "__main__":
     app()
