@@ -13,14 +13,12 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-
 from diferencias_compra.config import ProjectConfig, load_project_config
 from diferencias_compra.io.paths import ensure_dir, human_size, make_run_id
 from diferencias_compra.reports.queries import (
     ReportQuerySpec,
     forbidden_report_objects,
     get_excel_query_specs,
-    get_json_query_specs,
     parameters_for_spec,
     required_report_objects,
     source_object_specs,
@@ -151,6 +149,14 @@ class ReportExcelBuilder:
         except ValueError:
             return str(path)
 
+    def resolve_artifact_path(self, artifact_path: str) -> Path:
+        path = Path(artifact_path)
+
+        if path.is_absolute():
+            return path
+
+        return self.root / path
+
     def run_dir(self, run_id: str) -> Path:
         return self.root / "runs" / str(self.anio) / self.periodo / run_id
 
@@ -165,13 +171,7 @@ class ReportExcelBuilder:
         )
 
     def reports_dir(self) -> Path:
-        return (
-            self.root
-            / "reports"
-            / "monthly"
-            / str(self.anio)
-            / self.periodo
-        )
+        return self.root / "reports" / "monthly" / str(self.anio) / self.periodo
 
     def resolved_output_path(self) -> Path:
         if self.output_path is not None:
@@ -517,6 +517,7 @@ class ReportExcelBuilder:
 
     def validate_output_policy(self, output_path: Path, summary_json_path: Path) -> bool:
         ensure_dir(output_path.parent)
+        ensure_dir(summary_json_path.parent)
 
         existing = [
             path
@@ -593,11 +594,7 @@ class ReportExcelBuilder:
         count_sql = self.build_count_sql(spec.sql)
         total_rows = int(con.execute(count_sql, parameters).fetchone()[0] or 0)
 
-        row_limit = (
-            spec.recommended_max_rows
-            if self.enforce_excel_limits
-            else None
-        )
+        row_limit = spec.recommended_max_rows if self.enforce_excel_limits else None
 
         limited_sql = self.build_limited_sql(spec.sql, row_limit)
         cursor = con.execute(limited_sql, parameters)
@@ -637,17 +634,6 @@ class ReportExcelBuilder:
                 return candidate
 
         raise ValueError(f"No fue posible generar un nombre único para hoja: {base}")
-
-    def sanitize_table_name(self, value: str) -> str:
-        result = re.sub(r"[^A-Za-z0-9_]", "_", value)
-
-        if not result:
-            result = "Table"
-
-        if result[0].isdigit():
-            result = f"T_{result}"
-
-        return result[:200]
 
     def excel_safe_value(self, value: Any) -> Any:
         if value is None:
@@ -702,11 +688,11 @@ class ReportExcelBuilder:
             return
 
         if "clp" in name or "valor" in name or "diferencia" in name:
-            cell.number_format = '#,##0'
+            cell.number_format = "#,##0"
             return
 
         if "kwh" in name or "mwh" in name or "energia" in name:
-            cell.number_format = '#,##0.000'
+            cell.number_format = "#,##0.000"
             return
 
         if "seconds" in name or "segundos" in name:
@@ -723,7 +709,7 @@ class ReportExcelBuilder:
             or "checks" in name
             or "stages" in name
         ):
-            cell.number_format = '#,##0'
+            cell.number_format = "#,##0"
             return
 
         cell.number_format = "General"
@@ -745,6 +731,8 @@ class ReportExcelBuilder:
         compatibilidad, se usa autofiltro nativo, estilos, freeze panes y ancho
         automático de columnas.
         """
+        _ = (data_rows_count, add_excel_table)
+
         if not headers:
             return
 
@@ -758,7 +746,6 @@ class ReportExcelBuilder:
 
         max_row = max(worksheet.max_row, 1)
         max_col = max(worksheet.max_column, 1)
-
         worksheet.auto_filter.ref = f"A1:{get_column_letter(max_col)}{max_row}"
 
         for row in worksheet.iter_rows(min_row=2, max_row=max_row):
@@ -837,7 +824,7 @@ class ReportExcelBuilder:
             worksheet=worksheet,
             headers=[str(header) for header in headers],
             data_rows_count=len(rows),
-            add_excel_table=True,
+            add_excel_table=False,
         )
 
         if truncated:
@@ -896,13 +883,18 @@ class ReportExcelBuilder:
             ("Fecha generación", started_at.isoformat(timespec="seconds")),
             ("Archivo Excel", self.relative_path(output_path)),
             ("Base DuckDB", self.relative_path(self.database_path())),
-            ("Política detalle 15-minuto", "No se exporta ni se materializa el detalle contractual masivo."),
+            (
+                "Política detalle 15-minuto",
+                "No se exporta ni se materializa el detalle contractual masivo.",
+            ),
             ("Fuente principal", "Vistas gold agregadas y auditoría gold en DuckDB."),
-            ("Uso recomendado", "Revisión ejecutiva, control técnico y trazabilidad del cálculo mensual."),
+            (
+                "Uso recomendado",
+                "Revisión ejecutiva, control técnico y trazabilidad del cálculo mensual.",
+            ),
         ]
 
         self.write_key_value_rows(worksheet, rows, start_row=4)
-
         worksheet.freeze_panes = "A4"
 
     def write_index_sheet(self, workbook: Workbook) -> None:
@@ -943,14 +935,14 @@ class ReportExcelBuilder:
             worksheet=worksheet,
             headers=headers,
             data_rows_count=len(self.sheet_results),
-            add_excel_table=True,
+            add_excel_table=False,
         )
 
         for row_index in range(2, worksheet.max_row + 1):
-            sheet_name = worksheet.cell(row_index, 2).value
+            sheet_name = worksheet.cell(row=row_index, column=2).value
             if sheet_name:
-                worksheet.cell(row_index, 2).hyperlink = f"#'{sheet_name}'!A1"
-                worksheet.cell(row_index, 2).style = "Hyperlink"
+                worksheet.cell(row=row_index, column=2).hyperlink = f"#'{sheet_name}'!A1"
+                worksheet.cell(row=row_index, column=2).style = "Hyperlink"
 
     def write_dictionary_sheet(self, workbook: Workbook) -> None:
         worksheet = workbook.create_sheet("Diccionario")
@@ -963,7 +955,9 @@ class ReportExcelBuilder:
 
         worksheet.append(headers)
 
-        for spec in source_object_specs():
+        source_specs = source_object_specs()
+
+        for spec in source_specs:
             worksheet.append(
                 [
                     spec.full_name,
@@ -989,7 +983,7 @@ class ReportExcelBuilder:
         self.style_table_sheet(
             worksheet=worksheet,
             headers=headers,
-            data_rows_count=len(source_object_specs()),
+            data_rows_count=len(source_specs),
             add_excel_table=False,
         )
 
@@ -1048,6 +1042,8 @@ class ReportExcelBuilder:
         started_at: datetime,
         run_id: str,
     ) -> None:
+        ensure_dir(summary_json_path.parent)
+
         payload = {
             "automatizacion": "diferencias-compra",
             "etapa": "reports_excel",
@@ -1105,7 +1101,7 @@ class ReportExcelBuilder:
         invalid_size: list[dict[str, Any]] = []
 
         for artifact in self.artifacts:
-            path = self.root / artifact.path
+            path = self.resolve_artifact_path(artifact.path)
 
             if not path.exists():
                 missing.append(asdict(artifact))
@@ -1229,7 +1225,6 @@ class ReportExcelBuilder:
             },
         )
 
-   
     def build_log_text(self, report: dict[str, Any]) -> str:
         lines = [
             f"Automatización: {report['automatizacion']}",
@@ -1349,6 +1344,8 @@ class ReportExcelBuilder:
 
                     ensure_dir(output_path.parent)
                     workbook.save(output_path)
+                    workbook.close()
+
                     self.register_excel_artifact(output_path)
 
                     self.progress("Generando metadata JSON del reporte...")
@@ -1392,9 +1389,7 @@ class ReportExcelBuilder:
                     "database": {
                         "path": self.relative_path(database_path),
                         "size_bytes": (
-                            database_path.stat().st_size
-                            if database_path.exists()
-                            else 0
+                            database_path.stat().st_size if database_path.exists() else 0
                         ),
                         "size_human": (
                             human_size(database_path.stat().st_size)
@@ -1419,6 +1414,8 @@ class ReportExcelBuilder:
                         "periodo": self.periodo,
                         "database_path": str(database_path),
                         "output_path": str(output_path),
+                        "error": str(exc),
+                        "error_type": type(exc).__name__,
                     },
                 )
             finally:
@@ -1472,9 +1469,7 @@ class ReportExcelBuilder:
                     1 for result in self.sheet_results if result.truncated
                 ),
                 "total_rows": sum(result.total_rows for result in self.sheet_results),
-                "written_rows": sum(
-                    result.written_rows for result in self.sheet_results
-                ),
+                "written_rows": sum(result.written_rows for result in self.sheet_results),
                 "database_path": str(database_path),
                 "excel_path": str(output_path),
                 "summary_json_path": str(summary_json_path),
