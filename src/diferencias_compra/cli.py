@@ -82,6 +82,10 @@ from diferencias_compra.silver.contratos import (
     build_silver_contratos,
     render_silver_contratos_report,
 )
+from diferencias_compra.reports.builder import (
+    build_reports_layer,
+    render_reports_layer_report,
+)
 
 
 app = typer.Typer(
@@ -1026,6 +1030,107 @@ def construir_gold(
     render_gold_layer_report(report)
     _raise_if_report_failed(report)
 
+@app.command("construir-reportes")
+def construir_reportes(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202601.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    output_path: Optional[Path] = typer.Option(
+        None,
+        "--output-path",
+        help=(
+            "Ruta opcional del Excel final. "
+            "Si se omite, se usa reports/monthly/{anio}/{periodo}/."
+        ),
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe el reporte Excel y metadata si ya existen.",
+    ),
+    ejecutar_excel: bool = typer.Option(
+        True,
+        "--excel/--sin-excel",
+        help="Ejecuta u omite la generación del Excel de reportes.",
+    ),
+    ejecutar_auditoria: bool = typer.Option(
+        True,
+        "--auditoria/--sin-auditoria",
+        help="Ejecuta u omite la auditoría del Excel de reportes.",
+    ),
+    limitar_excel: bool = typer.Option(
+        True,
+        "--limitar-excel/--sin-limitar-excel",
+        help=(
+            "Aplica límites de filas recomendados para mantener el Excel manejable. "
+            "No afecta los resultados gold ni los exports CSV/Parquet."
+        ),
+    ),
+    fallar_con_warnings_gold: bool = typer.Option(
+        False,
+        "--fallar-con-warnings-gold",
+        help=(
+            "Hace fallar el reporte si la auditoría gold tiene advertencias. "
+            "Por defecto solo falla ante errores críticos."
+        ),
+    ),
+    politica_hojas_estricta: bool = typer.Option(
+        True,
+        "--politica-hojas-estricta/--politica-hojas-flexible",
+        help="Controla si la auditoría falla cuando falta una hoja esperada.",
+    ),
+    hojas_tecnicas: bool = typer.Option(
+        True,
+        "--hojas-tecnicas/--sin-hojas-tecnicas",
+        help="Incluye u omite hojas técnicas de inventario y control.",
+    ),
+    continuar_si_falla: bool = typer.Option(
+        False,
+        "--continuar-si-falla",
+        help=(
+            "Continúa ejecutando las siguientes etapas aunque una etapa anterior falle. "
+            "Por defecto se detiene ante el primer error crítico."
+        ),
+    ),
+) -> None:
+    """
+    Construye el reporte formal de Diferencias por Compra desde la capa gold.
+
+    Esta etapa:
+
+    - no recalcula gold;
+    - no modifica resultados económicos;
+    - genera el Excel formal en reports/monthly/{anio}/{periodo}/;
+    - audita que el Excel pueda abrirse correctamente;
+    - valida hojas esperadas, metadata y consistencia básica;
+    - registra manifest, log y metadata del pipeline reports.
+
+    Requiere que la capa gold esté previamente construida y auditada.
+    """
+    report = build_reports_layer(
+        periodo=periodo,
+        root=root,
+        output_path=output_path,
+        overwrite=overwrite,
+        run_excel=ejecutar_excel,
+        run_auditoria=ejecutar_auditoria,
+        enforce_excel_limits=limitar_excel,
+        fail_on_gold_warnings=fallar_con_warnings_gold,
+        strict_sheet_policy=politica_hojas_estricta,
+        include_technical_sheets=hojas_tecnicas,
+        stop_on_failure=not continuar_si_falla,
+        verbose=True,
+    )
+    render_reports_layer_report(report)
+    _raise_if_report_failed(report)
 
 if __name__ == "__main__":
     app()
