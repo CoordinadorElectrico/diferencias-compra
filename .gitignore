@@ -1,72 +1,235 @@
-# Python
+# =============================================================================
+# Diferencias por Compra
+# Git ignore policy
+# =============================================================================
+#
+# Objetivo:
+# - Versionar código, configuración, tests y documentación.
+# - No versionar datos fuente, datos procesados, bases DuckDB, reportes,
+#   logs, manifests ni artefactos generados en ejecución.
+# - Permitir versionar diccionarios técnicos controlados bajo config/.
+# - Permitir conservar estructura mínima con archivos .gitkeep.
+#
+# Regla operativa:
+# No usar `git add .` en este repositorio. Agregar archivos de forma explícita.
+# =============================================================================
+
+
+# =============================================================================
+# 1. Python: entornos, cachés y artefactos de build
+# =============================================================================
+
 .venv/
+venv/
+env/
+ENV/
+
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
 *.pyo
 *.pyd
+
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.pyre/
+.tox/
+.nox/
+
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
 
-# Entorno
+build/
+dist/
+site/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+.ipynb_checkpoints/
+
+
+# =============================================================================
+# 2. Variables de entorno y secretos locales
+# =============================================================================
+
 .env
 .env.*
 !.env.example
 
-# IDE
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+
+
+# =============================================================================
+# 3. IDEs, editores y archivos locales de usuario
+# =============================================================================
+
 .vscode/
 .idea/
+*.code-workspace
 
-# Logs y salidas temporales
+*.swp
+*.swo
+*~
+.vs/
+
+
+# =============================================================================
+# 4. Sistema operativo
+# =============================================================================
+
+.DS_Store
+.AppleDouble
+.LSOverride
+
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+desktop.ini
+
+$RECYCLE.BIN/
+
+
+# =============================================================================
+# 5. Logs, temporales y scratch
+# =============================================================================
+
 *.log
+*.tmp
+*.temp
+*.bak
+*.backup
+
 tmp/
 temp/
+scratch/
 
-# Archivos pesados o de datos
+
+# =============================================================================
+# 6. Artefactos pesados y formatos de datos generados
+# =============================================================================
+
 *.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.gz
+
+*.parquet
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp
+*.db
+*.sqlite
+*.sqlite3
+
+*.feather
+*.arrow
+*.orc
+*.avro
+
 *.xlsx
 *.xls
 *.xlsm
-*.parquet
-*.duckdb
-*.db
+*.xlsb
 
-# CSV: por defecto no versionar CSV de datos,
-# pero sí permitir diccionarios técnicos bajo config/
 *.csv
+*.tsv
+
+
+# =============================================================================
+# 7. Excepciones controladas para configuración versionada
+# =============================================================================
+
+# Los diccionarios técnicos bajo config/ sí deben versionarse.
 !config/**/*.csv
 
-# Capas de datos: no versionar insumos ni salidas
+# Si en el futuro se agregan plantillas versionadas, conservar estas excepciones.
+!templates/**/*.xlsx
+!templates/**/*.xlsm
+!templates/**/*.csv
+
+
+# =============================================================================
+# 8. Capas de datos del proyecto
+# =============================================================================
+
 data/raw/**
 data/input/**
 data/bronze/**
 data/silver/**
 data/gold/**
 
-# Evidencia de ejecución: no versionar runs en Git
-runs/**
-
-# Warehouse local: no versionar
-warehouse/**
-
-# Permitir .gitkeep para conservar estructura mínima
+# Permitir mantener estructura vacía controlada.
 !data/raw/**/
 !data/input/**/
 !data/bronze/**/
 !data/silver/**/
 !data/gold/**/
 !data/**/.gitkeep
+
+
+# =============================================================================
+# 9. Warehouse analítico local
+# =============================================================================
+
+warehouse/**
+
+# Permitir mantener estructura mínima.
+!warehouse/
+!warehouse/**/
+!warehouse/**/.gitkeep
+
+
+# =============================================================================
+# 10. Evidencia de ejecución
+# =============================================================================
+
+runs/**
+
+# Permitir mantener estructura mínima.
+!runs/
 !runs/**/
 !runs/**/.gitkeep
-!warehouse/
-!warehouse/.gitkeep
 
-# Sistema operativo
-.DS_Store
-Thumbs.db
-desktop.ini
 
-*.egg-info/
-src/*.egg-info/
+# =============================================================================
+# 11. Reportes generados
+# =============================================================================
+
+reports/**
+
+# Permitir mantener estructura mínima.
+!reports/
+!reports/**/
+!reports/**/.gitkeep
+
+
+# =============================================================================
+# 12. Outputs auxiliares frecuentes
+# =============================================================================
+
+exports/
+output/
+outputs/
+artifacts/
+
+*.manifest.json
+*_manifest.json
+*_metadata.json
+
+
+# =============================================================================
+# 13. Archivos locales de herramientas
+# =============================================================================
+
+.cache/
+.local/
