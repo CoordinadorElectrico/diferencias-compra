@@ -6,12 +6,14 @@ inputs:
     hoja: "Contabilizacion Energia"
     fila_encabezados: 1
     fila_inicio_datos: 2
+    column_aliases:
+      energia_contratada_anual_mwh: "Energía Contratada 2025 [MWh]"
+      bloque2: "BLOQUE"
 
-mappings_contratos:
+  mappings_contratos:
     suministrador_actual_estandarizado: "config/mappings/annual/2025_suministrador_actual_estandarizado.csv"
     distribuidora_grupo_balance_base: "config/mappings/annual/2025_distribuidora_grupo_balance_base.csv"
-    distribuidora_licitacion_grupo_balance_override: "config/mappings/annual/2025_distribuidora_licitacion_grupo_balance_override.csv"  
-
+    distribuidora_licitacion_grupo_balance_override: "config/mappings/annual/2025_distribuidora_licitacion_grupo_balance_override.csv"
 
 outputs:
   bronze:
