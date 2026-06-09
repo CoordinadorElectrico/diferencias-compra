@@ -1,0 +1,17 @@
+semestre: "2025S2"
+anio: 2025
+numero_semestre: 2
+
+inputs:
+  factores_referenciacion:
+    archivo: "data/raw/semestral/2025S2/factores_referenciacion/Tablas Informe 2doSem2025 v.02.xlsx"
+
+  mappings:
+    barra_balance_a_punto_retiro_armo: "config/mappings/2025S2_barra_balance_a_punto_retiro_armo.csv"
+    nudo_nacional_a_barra_cmg: "config/mappings/2025S2_nudo_nacional_a_barra_cmg.csv"
+
+outputs:
+  bronze:
+    factores_referenciacion: "data/bronze/semestral/2025S2/factores_referenciacion_long.parquet"
+    mapping_barra_balance_a_punto_retiro_armo: "data/bronze/semestral/2025S2/mapping_barra_balance_a_punto_retiro_armo.parquet"
+    mapping_nudo_nacional_a_barra_cmg: "data/bronze/semestral/2025S2/mapping_nudo_nacional_a_barra_cmg.parquet"

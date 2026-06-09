@@ -39,6 +39,7 @@ MAPPING_SPECS: dict[str, dict[str, Any]] = {
             "anio",
             "suministrador_actual_informado_norm",
         ],
+        "allow_empty": False,
     },
     "distribuidora_grupo_balance_base": {
         "description": (
@@ -62,11 +63,13 @@ MAPPING_SPECS: dict[str, dict[str, Any]] = {
             "anio",
             "distribuidora_contrato_norm",
         ],
+        "allow_empty": False,
     },
     "distribuidora_licitacion_grupo_balance_override": {
         "description": (
-            "Diccionario anual de excepciones por DISTRIBUIDORA + LICITACION "
-            "para obtener un grupo de balance específico, por ejemplo con sufijo Z2 o Z3."
+            "Diccionario anual opcional de excepciones por DISTRIBUIDORA + LICITACION "
+            "para obtener un grupo de balance específico, por ejemplo con sufijo Z2 o Z3. "
+            "Si el año no tiene excepciones, el archivo puede contener solo encabezado."
         ),
         "default_input": (
             "config/mappings/annual/"
@@ -90,6 +93,7 @@ MAPPING_SPECS: dict[str, dict[str, Any]] = {
             "distribuidora_contrato_norm",
             "licitacion_norm",
         ],
+        "allow_empty": True,
     },
 }
 
@@ -108,9 +112,9 @@ class BronzeContractMappingsBuilder:
     Construye la capa bronze anual de diccionarios maestros asociados a contratos.
 
     Insumos controlados:
-        - suministrador_actual_estandarizado
-        - distribuidora_grupo_balance_base
-        - distribuidora_licitacion_grupo_balance_override
+        - suministrador_actual_estandarizado;
+        - distribuidora_grupo_balance_base;
+        - distribuidora_licitacion_grupo_balance_override.
 
     Salidas:
         - Parquet anual por cada diccionario.
@@ -118,10 +122,19 @@ class BronzeContractMappingsBuilder:
     Responsabilidad bronze:
         - leer CSV controlados versionados en config/mappings/annual;
         - validar estructura, duplicados, campos obligatorios y consistencia básica;
-        - normalizar llaves técnicas para cruces posteriores;
+        - generar columnas normalizadas auxiliares para cruces y controles técnicos;
         - escribir Parquet trazable.
 
-    Esta capa NO aplica los diccionarios sobre contratos.
+    Reglas metodológicas:
+        - suministrador_actual_estandarizado es obligatorio y debe tener registros;
+        - distribuidora_grupo_balance_base es obligatorio y debe tener registros;
+        - distribuidora_licitacion_grupo_balance_override es opcional y puede tener
+          cero registros cuando el año no tiene excepciones por distribuidora y licitación;
+        - nombre_corto se conserva según la fuente oficial;
+        - nombre_corto_norm es solo una normalización técnica auxiliar y no reemplaza
+          el valor oficial informado por PLABACOM.
+
+    Esta capa no aplica los diccionarios sobre contratos.
     La aplicación corresponde a silver.
     """
 
@@ -649,16 +662,64 @@ class BronzeContractMappingsBuilder:
         spec = MAPPING_SPECS[mapping_name]
         required_columns = list(spec["required_columns"])
         key_columns = list(spec["key_columns"])
+        allow_empty = bool(spec.get("allow_empty", False))
 
         if df.height == 0:
+            if allow_empty:
+                self.add_check(
+                    name=f"{mapping_name}.contenido",
+                    severity="info",
+                    status="ok",
+                    message=(
+                        "El diccionario opcional no contiene registros. "
+                        "Se continuará sin aplicar overrides para este año."
+                    ),
+                    details={
+                        "rows": 0,
+                        "allow_empty": True,
+                        "anio": self.anio,
+                        "description": spec["description"],
+                    },
+                )
+                self.add_check(
+                    name=f"{mapping_name}.resumen",
+                    severity="info",
+                    status="ok",
+                    message="Resumen del diccionario opcional construido sin registros.",
+                    details={
+                        "rows": 0,
+                        "columns": df.width,
+                        "anio": self.anio,
+                        "description": spec["description"],
+                    },
+                )
+                return
+
             self.add_check(
                 name=f"{mapping_name}.contenido",
                 severity="critical",
                 status="fail",
-                message="El diccionario no contiene registros.",
-                details={},
+                message="El diccionario obligatorio no contiene registros.",
+                details={
+                    "rows": 0,
+                    "allow_empty": False,
+                    "anio": self.anio,
+                    "description": spec["description"],
+                },
             )
             return
+
+        self.add_check(
+            name=f"{mapping_name}.contenido",
+            severity="critical",
+            status="ok",
+            message="El diccionario contiene registros.",
+            details={
+                "rows": df.height,
+                "allow_empty": allow_empty,
+                "anio": self.anio,
+            },
+        )
 
         null_or_empty_counts: dict[str, int] = {}
 
@@ -786,7 +847,9 @@ class BronzeContractMappingsBuilder:
                             "codigo_coordinado",
                             "fila_origen",
                         ]
-                    ).head(30).to_dicts(),
+                    )
+                    .head(30)
+                    .to_dicts(),
                 },
             )
         else:
@@ -798,9 +861,7 @@ class BronzeContractMappingsBuilder:
                 details={"criterio": "codigo_coordinado parseable como entero"},
             )
 
-        invalid_rut = df.filter(
-            ~pl.col("rut_norm").str.contains(r"^\d{7,8}-[\dK]$")
-        )
+        invalid_rut = df.filter(~pl.col("rut_norm").str.contains(r"^\d{7,8}-[\dK]$"))
 
         if invalid_rut.height > 0:
             self.add_check(
@@ -818,7 +879,9 @@ class BronzeContractMappingsBuilder:
                             "rut_norm",
                             "fila_origen",
                         ]
-                    ).head(30).to_dicts(),
+                    )
+                    .head(30)
+                    .to_dicts(),
                 },
             )
         else:
@@ -830,39 +893,51 @@ class BronzeContractMappingsBuilder:
                 details={"criterio": "RUT normalizado válido"},
             )
 
-        invalid_nombre_corto = df.filter(
+        invalid_nombre_corto_norm = df.filter(
             ~pl.col("nombre_corto_norm").str.contains(r"^[A-Z0-9_]+$")
         )
 
-        if invalid_nombre_corto.height > 0:
+        if invalid_nombre_corto_norm.height > 0:
             self.add_check(
-                name="suministrador_actual_estandarizado.nombre_corto",
+                name="suministrador_actual_estandarizado.nombre_corto_norm",
                 severity="critical",
                 status="fail",
                 message=(
-                    "Existen nombres cortos con caracteres no permitidos. "
-                    "Use solo letras, números y guion bajo."
+                    "Existen valores de nombre_corto cuya versión técnica normalizada "
+                    "contiene caracteres no permitidos para controles internos. "
+                    "El valor oficial no se modifica, pero la normalización debe ser revisada."
                 ),
                 details={
-                    "rows": invalid_nombre_corto.height,
+                    "rows": invalid_nombre_corto_norm.height,
                     "allowed_pattern": "^[A-Z0-9_]+$",
-                    "examples": invalid_nombre_corto.select(
+                    "examples": invalid_nombre_corto_norm.select(
                         [
                             "suministrador_actual_informado",
                             "nombre_corto",
                             "nombre_corto_norm",
                             "fila_origen",
                         ]
-                    ).head(30).to_dicts(),
+                    )
+                    .head(30)
+                    .to_dicts(),
                 },
             )
         else:
             self.add_check(
-                name="suministrador_actual_estandarizado.nombre_corto",
-                severity="critical",
+                name="suministrador_actual_estandarizado.nombre_corto_norm",
+                severity="info",
                 status="ok",
-                message="Nombres cortos de suministradores válidos.",
-                details={"allowed_pattern": "^[A-Z0-9_]+$"},
+                message=(
+                    "La versión técnica normalizada de nombre_corto es válida para "
+                    "controles internos."
+                ),
+                details={
+                    "allowed_pattern": "^[A-Z0-9_]+$",
+                    "criterio": (
+                        "nombre_corto se conserva como valor oficial; "
+                        "nombre_corto_norm se usa solo como auxiliar técnico."
+                    ),
+                },
             )
 
         nombre_corto_normalizado = df.filter(
@@ -871,15 +946,20 @@ class BronzeContractMappingsBuilder:
 
         if nombre_corto_normalizado.height > 0:
             self.add_check(
-                name="suministrador_actual_estandarizado.nombre_corto_canonico",
-                severity="warning",
-                status="warn",
+                name="suministrador_actual_estandarizado.nombre_corto_normalizado_tecnico",
+                severity="info",
+                status="ok",
                 message=(
-                    "Existen nombres cortos que fueron normalizados técnicamente. "
-                    "Se recomienda revisar si el valor del CSV maestro debe quedar ya canónico."
+                    "Existen valores oficiales de nombre_corto cuya versión técnica "
+                    "normalizada difiere del texto original. Se conserva el valor oficial "
+                    "y nombre_corto_norm se usa solo como auxiliar técnico."
                 ),
                 details={
                     "rows": nombre_corto_normalizado.height,
+                    "criterio": (
+                        "nombre_corto se conserva como valor oficial; "
+                        "nombre_corto_norm no reemplaza el dato fuente."
+                    ),
                     "examples": nombre_corto_normalizado.select(
                         [
                             "suministrador_actual_informado",
@@ -887,16 +967,26 @@ class BronzeContractMappingsBuilder:
                             "nombre_corto_norm",
                             "fila_origen",
                         ]
-                    ).head(30).to_dicts(),
+                    )
+                    .head(30)
+                    .to_dicts(),
                 },
             )
         else:
             self.add_check(
-                name="suministrador_actual_estandarizado.nombre_corto_canonico",
-                severity="critical",
+                name="suministrador_actual_estandarizado.nombre_corto_normalizado_tecnico",
+                severity="info",
                 status="ok",
-                message="Nombres cortos de suministradores en formato canónico.",
-                details={"criterio": "nombre_corto == nombre_corto_norm"},
+                message=(
+                    "La versión técnica normalizada de nombre_corto coincide con "
+                    "el valor oficial."
+                ),
+                details={
+                    "criterio": (
+                        "nombre_corto se conserva como valor oficial; "
+                        "nombre_corto_norm se mantiene como auxiliar técnico."
+                    )
+                },
             )
 
         self.validate_suministrador_internal_consistency(df)
@@ -908,13 +998,13 @@ class BronzeContractMappingsBuilder:
                 [
                     pl.col("razon_social_norm").n_unique().alias("razones_sociales"),
                     pl.col("rut_norm").n_unique().alias("ruts"),
-                    pl.col("nombre_corto_norm").n_unique().alias("nombres_cortos"),
+                    pl.col("nombre_corto_norm").n_unique().alias("nombres_cortos_norm"),
                 ]
             )
             .filter(
                 (pl.col("razones_sociales") > 1)
                 | (pl.col("ruts") > 1)
-                | (pl.col("nombres_cortos") > 1)
+                | (pl.col("nombres_cortos_norm") > 1)
             )
         )
 
@@ -925,7 +1015,7 @@ class BronzeContractMappingsBuilder:
                 status="fail",
                 message=(
                     "Un mismo código de coordinado aparece asociado a más de una "
-                    "razón social, RUT o nombre corto."
+                    "razón social, RUT o versión técnica normalizada de nombre_corto."
                 ),
                 details={
                     "rows": inconsistencias_codigo.height,
@@ -939,7 +1029,7 @@ class BronzeContractMappingsBuilder:
                 status="ok",
                 message=(
                     "Cada código de coordinado mantiene una razón social, RUT "
-                    "y nombre corto consistentes."
+                    "y versión técnica normalizada de nombre_corto consistentes."
                 ),
                 details={},
             )
@@ -978,11 +1068,12 @@ class BronzeContractMappingsBuilder:
 
         if nombre_corto_multi_codigo.height > 0:
             self.add_check(
-                name="suministrador_actual_estandarizado.nombre_corto_unico",
+                name="suministrador_actual_estandarizado.nombre_corto_norm_unico",
                 severity="critical",
                 status="fail",
                 message=(
-                    "Un mismo nombre corto aparece asociado a más de un código de coordinado."
+                    "Una misma versión técnica normalizada de nombre_corto aparece "
+                    "asociada a más de un código de coordinado."
                 ),
                 details={
                     "rows": nombre_corto_multi_codigo.height,
@@ -991,10 +1082,13 @@ class BronzeContractMappingsBuilder:
             )
         else:
             self.add_check(
-                name="suministrador_actual_estandarizado.nombre_corto_unico",
+                name="suministrador_actual_estandarizado.nombre_corto_norm_unico",
                 severity="critical",
                 status="ok",
-                message="Cada nombre corto está asociado a un único código de coordinado.",
+                message=(
+                    "Cada versión técnica normalizada de nombre_corto está asociada "
+                    "a un único código de coordinado."
+                ),
                 details={},
             )
 
@@ -1044,6 +1138,22 @@ class BronzeContractMappingsBuilder:
         base = dataframes["distribuidora_grupo_balance_base"]
         override = dataframes["distribuidora_licitacion_grupo_balance_override"]
 
+        if override.height == 0:
+            self.add_check(
+                name="diccionarios_contratos.override_con_base",
+                severity="info",
+                status="ok",
+                message=(
+                    "No existen overrides para el año. "
+                    "La capa silver usará grupo_balance_base para todos los contratos."
+                ),
+                details={
+                    "override_rows": 0,
+                    "anio": self.anio,
+                },
+            )
+            return
+
         base_keys = base.select(["anio", "distribuidora_contrato_norm"]).unique()
 
         override_keys = override.select(
@@ -1078,7 +1188,10 @@ class BronzeContractMappingsBuilder:
                 message=(
                     "Todas las distribuidoras con override existen en el diccionario base."
                 ),
-                details={},
+                details={
+                    "override_rows": override.height,
+                    "anio": self.anio,
+                },
             )
 
     def write_outputs(
@@ -1187,7 +1300,7 @@ class BronzeContractMappingsBuilder:
             for check in self.checks
             if check.severity == "critical" and check.status == "fail"
         )
-        warnings = sum(1 for check in self.checks if check.severity == "warning")
+        warnings = sum(1 for check in self.checks if check.status == "warn")
         ok = sum(1 for check in self.checks if check.status == "ok")
         records = sum(item.get("rows", 0) for item in outputs.values())
 
