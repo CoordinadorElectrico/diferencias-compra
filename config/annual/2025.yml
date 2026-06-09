@@ -4,11 +4,11 @@ inputs:
   contratos_regulados:
     archivo: "data/raw/annual/2025/contratos_regulados/Montos-Contratados-y-Facturados-2025-feb26.xlsx"
     hoja: "Contabilizacion Energia"
-    fila_encabezados: 1
-    fila_inicio_datos: 2
+    fila_encabezados: 2
+    fila_inicio_datos: 3
     column_aliases:
       energia_contratada_anual_mwh: "Energía Contratada 2025 [MWh]"
-      bloque2: "BLOQUE"
+      bloque2: "BLOQUE2"
 
   mappings_contratos:
     suministrador_actual_estandarizado: "config/mappings/annual/2025_suministrador_actual_estandarizado.csv"
