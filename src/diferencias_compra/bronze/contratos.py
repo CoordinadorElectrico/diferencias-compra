@@ -40,11 +40,27 @@ class BronzeContratosReguladosBuilder:
     Construye la capa bronze anual de contratos regulados.
 
     Entrada:
-        Excel anual Montos-Contratados-y-Facturados-YYYY.xlsx,
-        hoja 'Contabilizacion Energia', encabezados en fila 2.
+        Excel anual de montos contratados y facturados, definido en
+        config/annual/{anio}.yml.
 
     Salida:
         Parquet anual normalizado, sin cálculo de prorratas.
+
+    Responsabilidad bronze:
+        - leer el Excel oficial sin modificarlo;
+        - validar hoja, encabezados y tipos básicos;
+        - adaptar variantes históricas de encabezados mediante column_aliases;
+        - convertir encabezados variables hacia nombres canónicos internos;
+        - conservar trazabilidad de archivo, hoja, fila, run_id y loaded_at.
+
+    Reglas metodológicas:
+        - El Excel fuente se considera inmutable.
+        - Las diferencias de encabezados entre años se resuelven en bronze,
+          no editando el archivo oficial.
+        - La columna anual de energía contratada se normaliza como
+          energia_contratada_anual_mwh.
+        - La columna bloque2 puede aceptar alias históricos, por ejemplo BLOQUE
+          cuando representa el mismo concepto.
     """
 
     MONTH_HEADERS = [
@@ -69,27 +85,18 @@ class BronzeContratosReguladosBuilder:
         overwrite: bool = False,
     ) -> None:
         self.root = find_project_root(root)
-        self.anio = anio
+        self.anio = int(anio)
         self.overwrite = overwrite
-
-        self.year_cfg = self._load_year_config()
         self.checks: list[BronzeCheck] = []
 
-        self.sheet_name = str(
-            self.year_cfg.get("inputs", {})
-            .get("contratos_regulados", {})
-            .get("hoja", "Contabilizacion Energia")
-        )
-        self.header_row = int(
-            self.year_cfg.get("inputs", {})
-            .get("contratos_regulados", {})
-            .get("fila_encabezados", 2)
-        )
-        self.first_data_row = int(
-            self.year_cfg.get("inputs", {})
-            .get("contratos_regulados", {})
-            .get("fila_inicio_datos", 3)
-        )
+        self.year_cfg = self._load_year_config()
+
+        contratos_cfg = self.year_cfg.get("inputs", {}).get("contratos_regulados", {})
+
+        self.sheet_name = str(contratos_cfg.get("hoja", "Contabilizacion Energia"))
+        self.header_row = int(contratos_cfg.get("fila_encabezados", 2))
+        self.first_data_row = int(contratos_cfg.get("fila_inicio_datos", 3))
+        self.column_aliases = self._load_column_aliases(contratos_cfg)
 
         self.column_specs = self._build_column_specs()
 
@@ -106,28 +113,169 @@ class BronzeContratosReguladosBuilder:
 
         return cfg
 
+    def _load_column_aliases(
+        self,
+        contratos_cfg: dict[str, Any],
+    ) -> dict[str, tuple[str, ...]]:
+        raw_aliases = contratos_cfg.get("column_aliases", {})
+
+        if raw_aliases is None:
+            return {}
+
+        if not isinstance(raw_aliases, dict):
+            self.add_check(
+                name="config.column_aliases",
+                severity="warning",
+                status="warn",
+                message=(
+                    "La configuración column_aliases no es un diccionario. "
+                    "Se ignorarán aliases de encabezados."
+                ),
+                details={"type": type(raw_aliases).__name__},
+            )
+            return {}
+
+        aliases: dict[str, tuple[str, ...]] = {}
+
+        for target_name, value in raw_aliases.items():
+            if value is None:
+                continue
+
+            if isinstance(value, str):
+                items = (value,)
+            elif isinstance(value, (list, tuple)):
+                items = tuple(str(item) for item in value if item is not None)
+            else:
+                items = (str(value),)
+
+            clean_items = tuple(item.strip() for item in items if item.strip())
+
+            if clean_items:
+                aliases[str(target_name).strip()] = clean_items
+
+        return aliases
+
+    def _accepted_headers(
+        self,
+        target_name: str,
+        default_header: str,
+        extra_headers: tuple[str, ...] = (),
+    ) -> tuple[str, ...]:
+        values: list[str] = [default_header, *extra_headers]
+        values.extend(self.column_aliases.get(target_name, ()))
+
+        unique_values: list[str] = []
+        seen: set[str] = set()
+
+        for value in values:
+            normalized = self.normalize_header(value)
+            if not normalized or normalized in seen:
+                continue
+
+            seen.add(normalized)
+            unique_values.append(value)
+
+        return tuple(unique_values)
+
     def _build_column_specs(self) -> list[ColumnSpec]:
         yy = str(self.anio)[-2:]
 
         specs = [
-            ColumnSpec("DISTRIBUIDORA", "distribuidora", 2, "text", required_value=True),
-            ColumnSpec("LICITACION", "licitacion", 3, "text"),
-            ColumnSpec("ADJUDICATARIA", "adjudicataria", 4, "text"),
-            ColumnSpec("SUMINISTRADOR ACTUAL", "suministrador_actual", 5, "text"),
-            ColumnSpec("TIPO BLOQUE", "tipo_bloque", 6, "text"),
-            ColumnSpec("BLOQUE", "bloque", 7, "text"),
-            ColumnSpec("CODIGO_CNE", "codigo_cne", 8, "text"),
-            ColumnSpec("VigenciaInicio", "vigencia_inicio", 9, "date"),
-            ColumnSpec("VigenciaFin", "vigencia_fin", 10, "date"),
-            ColumnSpec("BLOQUE2", "bloque2", 12, "text"),
+            ColumnSpec(
+                source_header="DISTRIBUIDORA",
+                target_name="distribuidora",
+                column_index=2,
+                dtype="text",
+                required_value=True,
+                accepted_headers=self._accepted_headers("distribuidora", "DISTRIBUIDORA"),
+            ),
+            ColumnSpec(
+                source_header="LICITACION",
+                target_name="licitacion",
+                column_index=3,
+                dtype="text",
+                accepted_headers=self._accepted_headers("licitacion", "LICITACION"),
+            ),
+            ColumnSpec(
+                source_header="ADJUDICATARIA",
+                target_name="adjudicataria",
+                column_index=4,
+                dtype="text",
+                accepted_headers=self._accepted_headers("adjudicataria", "ADJUDICATARIA"),
+            ),
+            ColumnSpec(
+                source_header="SUMINISTRADOR ACTUAL",
+                target_name="suministrador_actual",
+                column_index=5,
+                dtype="text",
+                accepted_headers=self._accepted_headers(
+                    "suministrador_actual",
+                    "SUMINISTRADOR ACTUAL",
+                ),
+            ),
+            ColumnSpec(
+                source_header="TIPO BLOQUE",
+                target_name="tipo_bloque",
+                column_index=6,
+                dtype="text",
+                accepted_headers=self._accepted_headers("tipo_bloque", "TIPO BLOQUE"),
+            ),
+            ColumnSpec(
+                source_header="BLOQUE",
+                target_name="bloque",
+                column_index=7,
+                dtype="text",
+                accepted_headers=self._accepted_headers("bloque", "BLOQUE"),
+            ),
+            ColumnSpec(
+                source_header="CODIGO_CNE",
+                target_name="codigo_cne",
+                column_index=8,
+                dtype="text",
+                accepted_headers=self._accepted_headers("codigo_cne", "CODIGO_CNE"),
+            ),
+            ColumnSpec(
+                source_header="VigenciaInicio",
+                target_name="vigencia_inicio",
+                column_index=9,
+                dtype="date",
+                accepted_headers=self._accepted_headers(
+                    "vigencia_inicio",
+                    "VigenciaInicio",
+                ),
+            ),
+            ColumnSpec(
+                source_header="VigenciaFin",
+                target_name="vigencia_fin",
+                column_index=10,
+                dtype="date",
+                accepted_headers=self._accepted_headers("vigencia_fin", "VigenciaFin"),
+            ),
+            ColumnSpec(
+                source_header=f"Energía Contratada {self.anio} [MWh]",
+                target_name="energia_contratada_anual_mwh",
+                column_index=11,
+                dtype="float",
+                accepted_headers=self._accepted_headers(
+                    "energia_contratada_anual_mwh",
+                    f"Energía Contratada {self.anio} [MWh]",
+                ),
+            ),
+            ColumnSpec(
+                source_header="BLOQUE2",
+                target_name="bloque2",
+                column_index=12,
+                dtype="text",
+                accepted_headers=self._accepted_headers("bloque2", "BLOQUE2"),
+            ),
         ]
 
         for month_name, month_number in self.MONTH_HEADERS:
             source_header = f"{month_name}-{yy}"
-            accepted = (source_header,)
+            extra_headers: tuple[str, ...] = ()
 
             if month_name == "sept":
-                accepted = (source_header, f"sep-{yy}")
+                extra_headers = (f"sep-{yy}",)
 
             specs.append(
                 ColumnSpec(
@@ -135,11 +283,49 @@ class BronzeContratosReguladosBuilder:
                     target_name=f"energia_mensual_{month_number:02d}_mwh",
                     column_index=13 + month_number,
                     dtype="float",
-                    accepted_headers=accepted,
+                    accepted_headers=self._accepted_headers(
+                        f"energia_mensual_{month_number:02d}_mwh",
+                        source_header,
+                        extra_headers=extra_headers,
+                    ),
                 )
             )
 
+        self._validate_unknown_column_aliases(specs)
+
         return specs
+
+    def _validate_unknown_column_aliases(self, specs: list[ColumnSpec]) -> None:
+        known_targets = {spec.target_name for spec in specs}
+        configured_targets = set(self.column_aliases)
+
+        unknown_targets = sorted(configured_targets - known_targets)
+
+        if unknown_targets:
+            self.add_check(
+                name="config.column_aliases.targets",
+                severity="warning",
+                status="warn",
+                message=(
+                    "Existen aliases configurados para columnas que no son leídas "
+                    "por el builder de contratos."
+                ),
+                details={
+                    "unknown_targets": unknown_targets,
+                    "known_targets": sorted(known_targets),
+                },
+            )
+        else:
+            self.add_check(
+                name="config.column_aliases.targets",
+                severity="info",
+                status="ok",
+                message="Aliases de encabezados configurados para columnas conocidas.",
+                details={
+                    "configured_targets": sorted(configured_targets),
+                    "known_targets": sorted(known_targets),
+                },
+            )
 
     def add_check(
         self,
@@ -164,7 +350,8 @@ class BronzeContratosReguladosBuilder:
             raw_path = self.year_cfg["inputs"]["contratos_regulados"]["archivo"]
         except KeyError as exc:
             raise ConfigError(
-                f"Falta inputs.contratos_regulados.archivo en config/annual/{self.anio}.yml"
+                f"Falta inputs.contratos_regulados.archivo en "
+                f"config/annual/{self.anio}.yml"
             ) from exc
 
         return resolve_path(self.root, str(raw_path))
@@ -187,8 +374,10 @@ class BronzeContratosReguladosBuilder:
     def normalize_header(value: Any) -> str:
         if value is None:
             return ""
+
         text = str(value).strip()
         text = re.sub(r"\s+", " ", text)
+
         return text.lower()
 
     @staticmethod
@@ -263,7 +452,10 @@ class BronzeContratosReguladosBuilder:
         return None
 
     def has_critical_errors(self) -> bool:
-        return any(check.severity == "critical" and check.status == "fail" for check in self.checks)
+        return any(
+            check.severity == "critical" and check.status == "fail"
+            for check in self.checks
+        )
 
     def validate_input_file(self, path: Path) -> bool:
         if not path.exists():
@@ -414,7 +606,12 @@ class BronzeContratosReguladosBuilder:
                 severity="critical",
                 status="fail",
                 message="La hoja de contratos no tiene los encabezados esperados.",
-                details={"mismatches": mismatches},
+                details={
+                    "sheet": self.sheet_name,
+                    "header_row": self.header_row,
+                    "mismatches": mismatches,
+                    "column_aliases": self.column_aliases,
+                },
             )
             return
 
@@ -422,6 +619,7 @@ class BronzeContratosReguladosBuilder:
             "sheet": self.sheet_name,
             "header_row": self.header_row,
             "columns_validated": len(self.column_specs),
+            "column_aliases": self.column_aliases,
         }
 
         if accepted_date_month_headers:
@@ -434,7 +632,6 @@ class BronzeContratosReguladosBuilder:
             message="Encabezados requeridos encontrados en las posiciones esperadas.",
             details=details,
         )
-
 
     def parse_cell_value(
         self,
@@ -482,7 +679,13 @@ class BronzeContratosReguladosBuilder:
 
         return value
 
-    def read_rows(self, worksheet: Any, source_file: Path, run_id: str, loaded_at: datetime) -> list[dict[str, Any]]:
+    def read_rows(
+        self,
+        worksheet: Any,
+        source_file: Path,
+        run_id: str,
+        loaded_at: datetime,
+    ) -> list[dict[str, Any]]:
         records: list[dict[str, Any]] = []
         invalid_cells: list[dict[str, Any]] = []
         rows_missing_required: list[dict[str, Any]] = []
@@ -516,7 +719,12 @@ class BronzeContratosReguladosBuilder:
 
             for spec in self.column_specs:
                 raw_value = worksheet.cell(row=row_idx, column=spec.column_index).value
-                parsed_value = self.parse_cell_value(raw_value, spec, row_idx, invalid_cells)
+                parsed_value = self.parse_cell_value(
+                    raw_value,
+                    spec,
+                    row_idx,
+                    invalid_cells,
+                )
                 record[spec.target_name] = parsed_value
 
             for spec in self.column_specs:
@@ -559,7 +767,10 @@ class BronzeContratosReguladosBuilder:
                 name="excel.campos_obligatorios",
                 severity="critical",
                 status="ok",
-                message="Campos obligatorios válidos: DISTRIBUIDORA no viene vacía en filas con datos.",
+                message=(
+                    "Campos obligatorios válidos: DISTRIBUIDORA no viene vacía "
+                    "en filas con datos."
+                ),
                 details={"required_fields": ["distribuidora"]},
             )
 
@@ -586,7 +797,10 @@ class BronzeContratosReguladosBuilder:
         return records
 
     def build_dataframe(self, records: list[dict[str, Any]]) -> pl.DataFrame:
-        month_columns = [f"energia_mensual_{month_number:02d}_mwh" for _, month_number in self.MONTH_HEADERS]
+        month_columns = [
+            f"energia_mensual_{month_number:02d}_mwh"
+            for _, month_number in self.MONTH_HEADERS
+        ]
 
         return (
             pl.DataFrame(records)
@@ -607,11 +821,20 @@ class BronzeContratosReguladosBuilder:
                     pl.col("codigo_cne").cast(pl.Utf8),
                     pl.col("vigencia_inicio").cast(pl.Date),
                     pl.col("vigencia_fin").cast(pl.Date),
+                    pl.col("energia_contratada_anual_mwh").cast(pl.Float64),
                     pl.col("bloque2").cast(pl.Utf8),
                     *[pl.col(column).cast(pl.Float64) for column in month_columns],
                 ]
             )
-            .sort(["distribuidora", "licitacion", "adjudicataria", "codigo_cne", "bloque2"])
+            .sort(
+                [
+                    "distribuidora",
+                    "licitacion",
+                    "adjudicataria",
+                    "codigo_cne",
+                    "bloque2",
+                ]
+            )
         )
 
     def run(self) -> dict[str, Any]:
@@ -629,6 +852,8 @@ class BronzeContratosReguladosBuilder:
         records: list[dict[str, Any]] = []
 
         if self.validate_input_file(source_file) and self.validate_output_path(output_file):
+            workbook = None
+
             try:
                 workbook = load_workbook(source_file, read_only=False, data_only=True)
             except Exception as exc:
@@ -666,28 +891,41 @@ class BronzeContratosReguladosBuilder:
                             ]
                         }
 
+                        annual_energy_non_null = df.select(
+                            pl.col("energia_contratada_anual_mwh").is_not_null().sum()
+                        ).item()
+
                         self.add_check(
                             name="parquet.escritura",
                             severity="critical",
                             status="ok",
-                            message="Parquet bronze de contratos regulados generado correctamente.",
+                            message=(
+                                "Parquet bronze de contratos regulados generado "
+                                "correctamente."
+                            ),
                             details={
                                 "path": self.relative_path(output_file),
                                 "rows": df.height,
                                 "columns": df.width,
                                 "compression": "zstd",
+                                "energia_contratada_anual_mwh_non_null": (
+                                    annual_energy_non_null
+                                ),
                                 "month_non_null_counts": month_non_null,
                             },
                         )
-
-                workbook.close()
+            finally:
+                if workbook is not None:
+                    workbook.close()
 
         finished_at = datetime.now()
 
         critical_errors = sum(
-            1 for check in self.checks if check.severity == "critical" and check.status == "fail"
+            1
+            for check in self.checks
+            if check.severity == "critical" and check.status == "fail"
         )
-        warnings = sum(1 for check in self.checks if check.severity == "warning")
+        warnings = sum(1 for check in self.checks if check.status == "warn")
         ok = sum(1 for check in self.checks if check.status == "ok")
 
         report = {
@@ -704,12 +942,17 @@ class BronzeContratosReguladosBuilder:
                 "hoja": self.sheet_name,
                 "fila_encabezados": self.header_row,
                 "fila_inicio_datos": self.first_data_row,
+                "column_aliases": self.column_aliases,
             },
             "output": {
                 "archivo": self.relative_path(output_file),
                 "exists": output_file.exists(),
                 "size_bytes": output_file.stat().st_size if output_file.exists() else 0,
-                "size_human": human_size(output_file.stat().st_size) if output_file.exists() else "0 B",
+                "size_human": (
+                    human_size(output_file.stat().st_size)
+                    if output_file.exists()
+                    else "0 B"
+                ),
             },
             "overwrite": self.overwrite,
             "summary": {

@@ -1,0 +1,27 @@
+periodo: "202510"
+anio: 2025
+mes: 10
+semestre: "2025S2"
+
+inputs:
+  balance_valorizado:
+    norte: "data/raw/monthly/2025/202510/balance_valorizado/Medidas_Valorizadas_15min_Norte Distribución.csv"
+    sur: "data/raw/monthly/2025/202510/balance_valorizado/Medidas_Valorizadas_15min_Sur Distribución.csv"
+
+  cmg:
+    archivo: "data/raw/monthly/2025/202510/cmg/cmg2510_15min_formateado.csv"
+
+  factores_perdida:
+    archivo: "data/raw/monthly/2025/202510/factores_perdida/factores_perdida_energia_202510.csv"
+
+  factores_referenciacion:
+    semestre: "2025S2"
+    archivo: "data/raw/semestral/2025S2/factores_referenciacion/Tablas Informe 2doSem2025 v.02.xlsx"
+
+  contratos_regulados:
+    anio: 2025
+    archivo: "data/raw/annual/2025/contratos_regulados/Montos-Contratados-y-Facturados-2025-feb26.xlsx"
+
+mappings:
+  barra_balance_a_punto_retiro_armo: "config/mappings/2025S2_barra_balance_a_punto_retiro_armo.csv"
+  nudo_nacional_a_barra_cmg: "config/mappings/2025S2_nudo_nacional_a_barra_cmg.csv"
