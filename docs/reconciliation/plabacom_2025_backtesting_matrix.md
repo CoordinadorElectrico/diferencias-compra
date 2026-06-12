@@ -14,9 +14,9 @@
 
 | 202507  | OK              | OK               | Preliminar OK                 | Pendiente detalle fino | Se ajustó configuración mensual por nombre distinto del archivo CMg                               |
 
-| 202506  | Pendiente       | Pendiente        | Pendiente                     | Pendiente              |                                                                                                   |
+| 202506 | OK | OK | Preliminar OK | Pendiente detalle fino | Se completó mapping 2025S1 para barras faltantes; resultado muy cercano al cálculo de referencia |
 
-| 202505  | Pendiente       | Pendiente        | Pendiente                     | Pendiente              |                                                                                                   |
+| 202505 | OK | OK | Preliminar OK | Pendiente detalle fino | Validación preliminar completada; resultado muy cercano al cálculo de referencia |
 
 
 
@@ -38,3 +38,14 @@ Los resultados de `202507` y `202508` se observan muy cercanos al cálculo de re
 
 
 
+## Nota general sobre auditoría gold
+
+Durante las validaciones históricas se observa advertencia `gold.base_fact.valores_atipicos` asociada a registros con energía cero o negativa en la base granular.
+
+Esta advertencia no se considera un error crítico del pipeline, dado que en el balance regulado pueden existir retiros negativos por microgeneración, PMGD, cambios de alimentador u otros ajustes propios del balance de distribución. La advertencia se mantiene como control informativo/conservador y no bloquea la validación cuando los cuadres principales, el pipeline gold y los reportes finalizan correctamente.
+
+## Nota general sobre normalización de distribuidoras
+
+Durante la revisión de reportes se observó que algunos nombres de distribuidoras provenientes del archivo anual de contratos presentan variantes de formato, por ejemplo mayúsculas/minúsculas o denominaciones equivalentes. Esta situación no invalida los cálculos totales, pero puede separar indebidamente agregaciones en la hoja `Distribuidoras`.
+
+Se deja identificado como mejora transversal: incorporar una dimensión o diccionario de distribuidoras canónicas, preservando el texto original del contrato y usando el nombre normalizado para agrupaciones gold y reportes.
