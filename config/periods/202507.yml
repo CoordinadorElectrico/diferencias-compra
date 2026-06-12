@@ -9,7 +9,7 @@ inputs:
     sur: "data/raw/monthly/2025/202507/balance_valorizado/Medidas_Valorizadas_15min_Sur Distribución.csv"
 
   cmg:
-    archivo: "data/raw/monthly/2025/202507/cmg/cmg2507_15min_formateado.csv"
+    archivo: "data/raw/monthly/2025/202507/cmg/cmg2507_15min_formateado def.csv"
 
   factores_perdida:
     archivo: "data/raw/monthly/2025/202507/factores_perdida/factores_perdida_energia_202507.csv"
