@@ -78,7 +78,14 @@ class SilverContratosBuilder:
         - aplicar override por distribuidora y licitación;
         - construir grupo_balance y nombre_corto_balance;
         - calcular prorrata por grupo_balance;
+        - normalizar distribuidora para BD y reportes, preservando el valor fuente;
         - generar evidencia de ejecución.
+
+    Regla de distribuidora:
+        - distribuidora_raw conserva el valor fuente recibido desde bronze;
+        - distribuidora_key es la llave técnica normalizada;
+        - distribuidora_canonica es el nombre normalizado para salidas analíticas;
+        - distribuidora se mantiene como alias canónico por compatibilidad con gold/reportes.
 
     Esta etapa NO calcula Diferencias por Compra finales.
     """
@@ -286,6 +293,7 @@ class SilverContratosBuilder:
         )
 
         select_exprs: list[pl.Expr] = [
+            pl.col(resolved_required["distribuidora"]).alias("distribuidora_raw"),
             pl.col(resolved_required["distribuidora"]).alias("distribuidora"),
             pl.col(resolved_required["licitacion"]).alias("licitacion"),
             pl.col(resolved_required["suministrador_actual"]).alias(
@@ -322,6 +330,7 @@ class SilverContratosBuilder:
         df = contratos_raw.select(select_exprs)
 
         text_columns = [
+            "distribuidora_raw",
             "distribuidora",
             "licitacion",
             "suministrador_actual_raw",
@@ -359,12 +368,22 @@ class SilverContratosBuilder:
                 pl.col("energia_mensual_origen")
                 .cast(pl.Float64, strict=False)
                 .alias("energia_mensual_mwh"),
-                self.normalize_text_expr("distribuidora").alias("distribuidora_norm"),
+                self.normalize_text_expr("distribuidora_raw").alias(
+                    "distribuidora_norm"
+                ),
                 self.normalize_text_expr("licitacion").alias("licitacion_norm"),
                 self.normalize_text_expr("suministrador_actual_raw").alias(
                     "suministrador_actual_norm"
                 ),
                 self.normalize_code_expr("bloque2_raw").alias("bloque2"),
+            ]
+        )
+
+        df = df.with_columns(
+            [
+                pl.col("distribuidora_norm").alias("distribuidora_key"),
+                pl.col("distribuidora_norm").alias("distribuidora_canonica"),
+                pl.col("distribuidora_norm").alias("distribuidora"),
             ]
         )
 
@@ -482,6 +501,7 @@ class SilverContratosBuilder:
                     "rows": invalid.height,
                     "examples": invalid.select(
                         [
+                            "distribuidora_raw",
                             "distribuidora",
                             "licitacion",
                             "suministrador_actual_raw",
@@ -519,6 +539,97 @@ class SilverContratosBuilder:
                     ).head(30).to_dicts(),
                 },
             )
+
+    def validate_distribuidora_normalization(self, df: pl.DataFrame) -> None:
+        invalid = df.filter(
+            (pl.col("distribuidora_raw").is_null())
+            | (pl.col("distribuidora_raw").cast(pl.Utf8).str.strip_chars() == "")
+            | (pl.col("distribuidora_key").is_null())
+            | (pl.col("distribuidora_key").cast(pl.Utf8).str.strip_chars() == "")
+            | (pl.col("distribuidora_canonica").is_null())
+            | (pl.col("distribuidora_canonica").cast(pl.Utf8).str.strip_chars() == "")
+            | (pl.col("distribuidora").is_null())
+            | (pl.col("distribuidora").cast(pl.Utf8).str.strip_chars() == "")
+        )
+
+        if invalid.height > 0:
+            self.add_check(
+                name="contratos.distribuidora.normalizacion",
+                severity="critical",
+                status="fail",
+                message=(
+                    "Existen contratos activos con distribuidora vacía luego de "
+                    "normalizar."
+                ),
+                details={
+                    "rows": invalid.height,
+                    "examples": invalid.select(
+                        [
+                            "distribuidora_raw",
+                            "distribuidora_key",
+                            "distribuidora_canonica",
+                            "distribuidora",
+                            "fila_origen",
+                        ]
+                    ).head(50).to_dicts(),
+                },
+            )
+            return
+
+        variants = (
+            df.group_by("distribuidora_key")
+            .agg(
+                [
+                    pl.col("distribuidora_raw").n_unique().alias("variantes_raw"),
+                    pl.col("distribuidora_raw").unique().alias("distribuidoras_raw"),
+                    pl.len().alias("registros"),
+                ]
+            )
+            .filter(pl.col("variantes_raw") > 1)
+            .sort(["variantes_raw", "distribuidora_key"], descending=[True, False])
+        )
+
+        if variants.height > 0:
+            self.add_check(
+                name="contratos.distribuidora.variantes_formato",
+                severity="info",
+                status="ok",
+                message=(
+                    "Se detectaron variantes de formato en distribuidora que fueron "
+                    "consolidadas mediante normalización técnica."
+                ),
+                details={
+                    "keys_con_variantes": variants.height,
+                    "examples": variants.head(50).to_dicts(),
+                    "criterio": (
+                        "distribuidora_raw conserva el valor fuente; "
+                        "distribuidora usa la versión normalizada para BD y reportes."
+                    ),
+                },
+            )
+        else:
+            self.add_check(
+                name="contratos.distribuidora.variantes_formato",
+                severity="info",
+                status="ok",
+                message="No se detectaron variantes de formato en distribuidora.",
+                details={},
+            )
+
+        self.add_check(
+            name="contratos.distribuidora.normalizacion",
+            severity="critical",
+            status="ok",
+            message="Distribuidoras normalizadas correctamente para contratos activos.",
+            details={
+                "distribuidoras_raw": df.select(
+                    pl.col("distribuidora_raw").n_unique()
+                ).item(),
+                "distribuidoras_normalizadas": df.select(
+                    pl.col("distribuidora").n_unique()
+                ).item(),
+            },
+        )
 
     def prepare_supplier_mapping(self, df: pl.DataFrame) -> pl.DataFrame:
         required = [
@@ -647,6 +758,7 @@ class SilverContratosBuilder:
                         [
                             "suministrador_actual_raw",
                             "suministrador_actual_norm",
+                            "distribuidora_raw",
                             "distribuidora",
                             "licitacion",
                             "fila_origen",
@@ -694,7 +806,12 @@ class SilverContratosBuilder:
                 details={
                     "rows": unmatched.height,
                     "examples": unmatched.select(
-                        ["distribuidora", "distribuidora_norm", "fila_origen"]
+                        [
+                            "distribuidora_raw",
+                            "distribuidora",
+                            "distribuidora_norm",
+                            "fila_origen",
+                        ]
                     ).head(50).to_dicts(),
                 },
             )
@@ -740,7 +857,12 @@ class SilverContratosBuilder:
                 details={
                     "rows": overrides_used.height,
                     "distinct_pairs": overrides_used.select(
-                        ["distribuidora", "licitacion", "grupo_balance_override"]
+                        [
+                            "distribuidora_raw",
+                            "distribuidora",
+                            "licitacion",
+                            "grupo_balance_override",
+                        ]
                     ).unique().sort(["distribuidora", "licitacion"]).to_dicts(),
                 },
             )
@@ -829,6 +951,7 @@ class SilverContratosBuilder:
                     "rows": invalid.height,
                     "examples": invalid.select(
                         [
+                            "distribuidora_raw",
                             "distribuidora",
                             "licitacion",
                             "grupo_balance_base",
@@ -886,7 +1009,9 @@ class SilverContratosBuilder:
                     ).head(50).to_dicts(),
                 },
             )
-            return df.with_columns(pl.lit(None).cast(pl.Float64).alias("prorrata_grupo_balance"))
+            return df.with_columns(
+                pl.lit(None).cast(pl.Float64).alias("prorrata_grupo_balance")
+            )
 
         df = df.with_columns(
             (
@@ -960,6 +1085,9 @@ class SilverContratosBuilder:
             "periodo",
             "anio",
             "mes",
+            "distribuidora_raw",
+            "distribuidora_key",
+            "distribuidora_canonica",
             "distribuidora",
             "licitacion",
             "adjudicataria",
@@ -1068,6 +1196,7 @@ class SilverContratosBuilder:
                     )
 
                     contratos_activos = self.validate_energy_and_filter(contratos)
+                    self.validate_distribuidora_normalization(contratos_activos)
                     self.validate_bloque2(contratos_activos)
 
                     supplier_map = self.prepare_supplier_mapping(suministradores)
@@ -1232,7 +1361,9 @@ def render_silver_contratos_report(report: dict[str, Any]) -> None:
     console = Console()
     summary = report["summary"]
 
-    status_render = "[green]OK[/green]" if summary["status"] == "ok" else "[red]FAIL[/red]"
+    status_render = (
+        "[green]OK[/green]" if summary["status"] == "ok" else "[red]FAIL[/red]"
+    )
 
     panel_text = (
         f"[bold]Período:[/bold] {report['periodo']}\n"
