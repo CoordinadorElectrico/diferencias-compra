@@ -86,7 +86,7 @@ from diferencias_compra.reports.builder import (
     build_reports_layer,
     render_reports_layer_report,
 )
-
+from diferencias_compra.review.package import build_review_package, render_package_report
 
 app = typer.Typer(
     name="difcompra",
@@ -1131,6 +1131,59 @@ def construir_reportes(
     )
     render_reports_layer_report(report)
     _raise_if_report_failed(report)
+
+@app.command("construir-paquete-revision")
+def construir_paquete_revision(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202506.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del proyecto. Si se omite, se usa la raíz detectada.",
+    ),
+    output_dir: Optional[Path] = typer.Option(
+        None,
+        "--output-dir",
+        help="Carpeta opcional de salida del paquete de revisión.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe los archivos del paquete si ya existen.",
+    ),
+    quiet: bool = typer.Option(
+        False,
+        "--quiet",
+        help="Reduce mensajes de progreso.",
+    ),
+) -> None:
+    """
+    Construye el paquete mensual subible de revisión.
+
+    El paquete incluye:
+    - Excel de revisión.
+    - Manifest JSON.
+    - Checksums SHA-256.
+    - README del paquete.
+
+    No copia la DuckDB interna mensual ni artefactos masivos.
+    """
+    report = build_review_package(
+        periodo=periodo,
+        root=root,
+        output_dir=output_dir,
+        overwrite=overwrite,
+        verbose=not quiet,
+    )
+
+    render_package_report(report)
+
+    if report["summary"]["status"] == "fail":
+        raise typer.Exit(code=1)
 
 if __name__ == "__main__":
     app()
