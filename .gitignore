@@ -1,22 +1,39 @@
 # =============================================================================
+
 # Diferencias por Compra
+
 # Git ignore policy
+
 # =============================================================================
+
 #
+
 # Objetivo:
+
 # - Versionar código, configuración, tests y documentación.
+
 # - No versionar datos fuente, datos procesados, bases DuckDB, reportes,
-#   logs, manifests ni artefactos generados en ejecución.
+
+# logs, manifests ni artefactos generados en ejecución.
+
+# - No versionar paquetes de publicación/revisión generados localmente.
+
 # - Permitir versionar diccionarios técnicos controlados bajo config/.
+
 # - Permitir conservar estructura mínima con archivos .gitkeep.
+
 #
+
 # Regla operativa:
+
 # No usar `git add .` en este repositorio. Agregar archivos de forma explícita.
-# =============================================================================
-
 
 # =============================================================================
+
+# =============================================================================
+
 # 1. Python: entornos, cachés y artefactos de build
+
 # =============================================================================
 
 .venv/
@@ -24,7 +41,7 @@ venv/
 env/
 ENV/
 
-__pycache__/
+**pycache**/
 *.py[cod]
 *$py.class
 *.pyo
@@ -51,9 +68,10 @@ pip-wheel-metadata/
 
 .ipynb_checkpoints/
 
-
 # =============================================================================
+
 # 2. Variables de entorno y secretos locales
+
 # =============================================================================
 
 .env
@@ -66,9 +84,10 @@ pip-wheel-metadata/
 *.pfx
 *.p12
 
-
 # =============================================================================
+
 # 3. IDEs, editores y archivos locales de usuario
+
 # =============================================================================
 
 .vscode/
@@ -80,9 +99,10 @@ pip-wheel-metadata/
 *~
 .vs/
 
-
 # =============================================================================
+
 # 4. Sistema operativo
+
 # =============================================================================
 
 .DS_Store
@@ -96,9 +116,10 @@ desktop.ini
 
 $RECYCLE.BIN/
 
-
 # =============================================================================
+
 # 5. Logs, temporales y scratch
+
 # =============================================================================
 
 *.log
@@ -111,9 +132,10 @@ tmp/
 temp/
 scratch/
 
-
 # =============================================================================
+
 # 6. Artefactos pesados y formatos de datos generados
+
 # =============================================================================
 
 *.zip
@@ -144,22 +166,26 @@ scratch/
 *.csv
 *.tsv
 
-
 # =============================================================================
+
 # 7. Excepciones controladas para configuración versionada
+
 # =============================================================================
 
 # Los diccionarios técnicos bajo config/ sí deben versionarse.
+
 !config/**/*.csv
 
 # Si en el futuro se agregan plantillas versionadas, conservar estas excepciones.
+
 !templates/**/*.xlsx
 !templates/**/*.xlsm
 !templates/**/*.csv
 
-
 # =============================================================================
+
 # 8. Capas de datos del proyecto
+
 # =============================================================================
 
 data/raw/**
@@ -169,6 +195,7 @@ data/silver/**
 data/gold/**
 
 # Permitir mantener estructura vacía controlada.
+
 !data/raw/**/
 !data/input/**/
 !data/bronze/**/
@@ -176,45 +203,84 @@ data/gold/**
 !data/gold/**/
 !data/**/.gitkeep
 
-
 # =============================================================================
+
 # 9. Warehouse analítico local
+
 # =============================================================================
 
 warehouse/**
 
 # Permitir mantener estructura mínima.
+
 !warehouse/
 !warehouse/**/
 !warehouse/**/.gitkeep
 
-
 # =============================================================================
+
 # 10. Evidencia de ejecución
+
 # =============================================================================
 
 runs/**
 
 # Permitir mantener estructura mínima.
+
 !runs/
 !runs/**/
 !runs/**/.gitkeep
 
-
 # =============================================================================
-# 11. Reportes generados
+
+# 11. Reportes generados internos
+
 # =============================================================================
 
 reports/**
 
 # Permitir mantener estructura mínima.
+
 !reports/
 !reports/**/
 !reports/**/.gitkeep
 
+# =============================================================================
+
+# 12. Paquetes de publicación y revisión generados
 
 # =============================================================================
-# 12. Outputs auxiliares frecuentes
+
+# Carpeta local para artefactos subibles/publicables:
+
+# - BD de revisión DuckDB;
+
+# - reportes Excel de revisión;
+
+# - manifests de publicación;
+
+# - checksums;
+
+# - archivos auxiliares para entrega oficial.
+
+#
+
+# Estos artefactos se generan localmente y no deben versionarse en Git.
+
+# El canal de publicación oficial debe ser externo al repositorio.
+
+publish/**
+
+# Permitir mantener estructura mínima si se requiere.
+
+!publish/
+!publish/**/
+!publish/**/.gitkeep
+
+# =============================================================================
+
+# 13. Outputs auxiliares frecuentes
+
 # =============================================================================
 
 exports/
@@ -224,11 +290,14 @@ artifacts/
 
 *.manifest.json
 *_manifest.json
-*_metadata.json
-
+**metadata.json
+checksums_sha256**.txt
+*_checksum*.txt
 
 # =============================================================================
-# 13. Archivos locales de herramientas
+
+# 14. Archivos locales de herramientas
+
 # =============================================================================
 
 .cache/
