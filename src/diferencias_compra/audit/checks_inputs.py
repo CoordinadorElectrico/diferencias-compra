@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 import json
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -27,9 +27,23 @@ REQUIRED_BALANCE_COLUMNS = [
     "nombre_barra",
     "tension",
     "clave",
+    "nro_lt",
     "Cuarto de Hora",
     "Fecha_Medicion",
+    "descripcion",
+    "error",
+    "ID_Contrato",
+    "Punto_Retiro",
+    "Leido/Calculado",
+    "Modo_Calculo",
+    "medida_1",
+    "medida_2",
+    "medida_2a",
     "medida_3",
+    "Zona",
+    "Precio",
+    "Razon_Social",
+    "RUT",
     "Nombre_Corto",
     "tipo",
     "CMg[CLP/KWh]",
@@ -43,8 +57,11 @@ REQUIRED_CMG_COLUMNS = [
     "HORA",
     "MINUTO",
     "CMg[CLP/KWh]",
+    "CMg[USD/MWh]",
+    "INTERVALO",
     "Cuarto de Hora",
     "nombre_barra_cmg",
+    "USD",
 ]
 
 REQUIRED_FP_COLUMNS = [
@@ -77,6 +94,22 @@ REQUIRED_FR_SHEETS = [
 
 
 class InputInspector:
+    """
+    Inspecciona insumos configurados para un período mensual.
+
+    Esta etapa valida existencia, estructura mínima, encabezados y coherencia
+    básica de archivos de entrada. No construye capas bronze ni reemplaza las
+    validaciones de contenido de los builders.
+
+    Regla v0.3.0:
+        El inspector deja evidencia del calendario operacional resuelto para
+        el período, pero no valida valores fila a fila de HORA, MINUTO,
+        Fecha_Medicion ni Cuarto de Hora. Esa validación corresponde a bronze.
+
+        Esto evita que inspeccionar-entradas rechace falsamente abril con HORA=25
+        o septiembre con hora civil omitida.
+    """
+
     def __init__(self, cfg: ProjectConfig, compute_hash: bool = False) -> None:
         self.cfg = cfg
         self.compute_hash = compute_hash
@@ -84,7 +117,10 @@ class InputInspector:
         self.files: list[dict[str, Any]] = []
 
         self.separator = str(cfg.base.get("csv", {}).get("separador", ";"))
-        self.valid_systems = set(cfg.base.get("sistemas_validos", ["A", "B", "C", "D", "E", "F"]))
+        self.valid_systems = set(
+            cfg.base.get("sistemas_validos", ["A", "B", "C", "D", "E", "F"])
+        )
+        self.calendar_period = dict(cfg.calendar_period or {})
 
     def add_check(
         self,
@@ -102,6 +138,177 @@ class InputInspector:
                 message=message,
                 details=details or {},
             )
+        )
+
+    def relative_path(self, path: Path) -> str:
+        try:
+            return str(path.relative_to(self.cfg.root))
+        except ValueError:
+            return str(path)
+
+    def calendar_summary(self) -> dict[str, Any]:
+        validacion_cmg = self.calendar_period.get("validacion_cmg") or {}
+        validacion_balance = self.calendar_period.get("validacion_balance") or {}
+
+        return {
+            "periodo": self.cfg.periodo,
+            "anio": self.cfg.anio,
+            "mes": self.cfg.mes,
+            "semestre": self.cfg.semestre,
+            "zona_horaria": self.calendar_period.get("zona_horaria"),
+            "tipo_mes": self.calendar_period.get("tipo_mes", "normal"),
+            "tipo_evento": self.calendar_period.get("tipo_evento"),
+            "cuartos_base_sin_cambio_horario": self.calendar_period.get(
+                "cuartos_base_sin_cambio_horario"
+            ),
+            "ajuste_cuartos_hora": self.calendar_period.get("ajuste_cuartos_hora"),
+            "cuartos_hora_esperados": self.calendar_period.get("cuartos_hora_esperados"),
+            "llave_temporal_operacional": self.calendar_period.get(
+                "llave_temporal_operacional",
+                "cuarto_hora",
+            ),
+            "cmg": {
+                "hora_minima_valida": validacion_cmg.get("hora_minima_valida"),
+                "hora_maxima_valida": validacion_cmg.get("hora_maxima_valida"),
+                "permite_hora_25": validacion_cmg.get("permite_hora_25"),
+                "intervalo_esperado_minutos": validacion_cmg.get(
+                    "intervalo_esperado_minutos"
+                ),
+                "minutos_validos": validacion_cmg.get("minutos_validos"),
+            },
+            "balance": {
+                "permite_fecha_medicion_duplicada": validacion_balance.get(
+                    "permite_fecha_medicion_duplicada"
+                ),
+                "permite_hora_civil_duplicada": validacion_balance.get(
+                    "permite_hora_civil_duplicada"
+                ),
+                "permite_hora_civil_saltada": validacion_balance.get(
+                    "permite_hora_civil_saltada"
+                ),
+            },
+        }
+
+    def check_calendar_configuration(self) -> None:
+        required = [
+            "periodo",
+            "anio",
+            "mes",
+            "tipo_mes",
+            "cuartos_base_sin_cambio_horario",
+            "ajuste_cuartos_hora",
+            "cuartos_hora_esperados",
+            "validacion_cmg",
+            "validacion_balance",
+        ]
+
+        missing = [key for key in required if key not in self.calendar_period]
+
+        if missing:
+            self.add_check(
+                name="calendario_operacional.configuracion",
+                severity="critical",
+                status="fail",
+                message="Faltan claves obligatorias del calendario operacional.",
+                details={
+                    "missing": missing,
+                    "periodo": self.cfg.periodo,
+                    "calendar_period": self.calendar_period,
+                },
+            )
+            return
+
+        issues: list[dict[str, Any]] = []
+
+        if str(self.calendar_period.get("periodo")) != self.cfg.periodo:
+            issues.append(
+                {
+                    "error": "periodo_no_coincide",
+                    "valor": self.calendar_period.get("periodo"),
+                    "esperado": self.cfg.periodo,
+                }
+            )
+
+        if int(self.calendar_period.get("anio")) != int(self.cfg.anio):
+            issues.append(
+                {
+                    "error": "anio_no_coincide",
+                    "valor": self.calendar_period.get("anio"),
+                    "esperado": self.cfg.anio,
+                }
+            )
+
+        if int(self.calendar_period.get("mes")) != int(self.cfg.mes):
+            issues.append(
+                {
+                    "error": "mes_no_coincide",
+                    "valor": self.calendar_period.get("mes"),
+                    "esperado": self.cfg.mes,
+                }
+            )
+
+        try:
+            expected_quarters = int(self.calendar_period["cuartos_hora_esperados"])
+        except Exception:
+            expected_quarters = 0
+            issues.append(
+                {
+                    "error": "cuartos_hora_esperados_no_numerico",
+                    "valor": self.calendar_period.get("cuartos_hora_esperados"),
+                }
+            )
+
+        if expected_quarters <= 0:
+            issues.append(
+                {
+                    "error": "cuartos_hora_esperados_invalido",
+                    "valor": expected_quarters,
+                }
+            )
+
+        validacion_cmg = self.calendar_period.get("validacion_cmg")
+        if not isinstance(validacion_cmg, dict):
+            issues.append(
+                {
+                    "error": "validacion_cmg_no_diccionario",
+                    "valor": repr(validacion_cmg),
+                }
+            )
+
+        validacion_balance = self.calendar_period.get("validacion_balance")
+        if not isinstance(validacion_balance, dict):
+            issues.append(
+                {
+                    "error": "validacion_balance_no_diccionario",
+                    "valor": repr(validacion_balance),
+                }
+            )
+
+        if issues:
+            self.add_check(
+                name="calendario_operacional.configuracion",
+                severity="critical",
+                status="fail",
+                message="La configuración de calendario operacional tiene inconsistencias.",
+                details={
+                    "issues": issues,
+                    "calendar": self.calendar_summary(),
+                },
+            )
+            return
+
+        self.add_check(
+            name="calendario_operacional.configuracion",
+            severity="critical",
+            status="ok",
+            message="Calendario operacional resuelto correctamente para el período.",
+            details={
+                "calendar": self.calendar_summary(),
+                "nota": (
+                    "La inspección de entradas no valida HORA <= 24 ni grilla civil "
+                    "fila a fila. La validación temporal de contenido se realiza en bronze."
+                ),
+            },
         )
 
     def path_from_config(self, *keys: str) -> Path | None:
@@ -167,11 +374,9 @@ class InputInspector:
             )
             return
 
-        relative_path = path.relative_to(self.cfg.root) if path.is_relative_to(self.cfg.root) else path
-
         file_record: dict[str, Any] = {
             "label": label,
-            "path": str(relative_path),
+            "path": self.relative_path(path),
             "size_bytes": size,
             "size_human": human_size(size),
         }
@@ -203,7 +408,7 @@ class InputInspector:
                     f"({self.cfg.semestre}). Revisar coherencia."
                 ),
                 details={
-                    "path": str(path),
+                    "path": self.relative_path(path),
                     "semestre_configurado": self.cfg.semestre,
                     "filename": path.name,
                 },
@@ -215,7 +420,10 @@ class InputInspector:
             severity="critical",
             status="ok",
             message=f"El nombre del archivo contiene el semestre configurado ({self.cfg.semestre}).",
-            details={"path": str(path), "semestre_configurado": self.cfg.semestre},
+            details={
+                "path": self.relative_path(path),
+                "semestre_configurado": self.cfg.semestre,
+            },
         )
 
     def read_csv_header(self, path: Path) -> list[str]:
@@ -226,7 +434,11 @@ class InputInspector:
             try:
                 with path.open("r", encoding=encoding, newline="") as file:
                     first_line = file.readline()
-                return [column.strip() for column in first_line.rstrip("\r\n").split(self.separator)]
+
+                return [
+                    column.strip()
+                    for column in first_line.rstrip("\r\n").split(self.separator)
+                ]
             except UnicodeDecodeError as exc:
                 last_error = exc
 
@@ -263,10 +475,14 @@ class InputInspector:
                 severity="critical",
                 status="fail",
                 message=(
-                    f"No se detectó el separador configurado '{self.separator}' en el encabezado de {label}. "
-                    "Verificar separador del CSV."
+                    f"No se detectó el separador configurado '{self.separator}' "
+                    f"en el encabezado de {label}. Verificar separador del CSV."
                 ),
-                details={"path": str(path), "header": header, "separator": self.separator},
+                details={
+                    "path": self.relative_path(path),
+                    "header": header,
+                    "separator": self.separator,
+                },
             )
             return
 
@@ -279,7 +495,12 @@ class InputInspector:
                 severity="critical",
                 status="fail",
                 message=f"Faltan columnas obligatorias en {label}: {', '.join(missing)}",
-                details={"path": str(path), "header": header, "missing": missing},
+                details={
+                    "path": self.relative_path(path),
+                    "header": header,
+                    "missing": missing,
+                    "required": required_columns,
+                },
             )
             return
 
@@ -289,7 +510,12 @@ class InputInspector:
                 severity="critical",
                 status="fail",
                 message=f"{label} contiene columnas no esperadas: {', '.join(extra)}",
-                details={"path": str(path), "header": header, "extra": extra},
+                details={
+                    "path": self.relative_path(path),
+                    "header": header,
+                    "extra": extra,
+                    "expected_exact": required_columns,
+                },
             )
             return
 
@@ -298,7 +524,11 @@ class InputInspector:
             severity="critical",
             status="ok",
             message=f"Encabezado válido para {label}.",
-            details={"path": str(path), "columns": header},
+            details={
+                "path": self.relative_path(path),
+                "columns": header,
+                "exact": exact,
+            },
         )
 
     def read_small_csv_dicts(self, path: Path) -> list[dict[str, str]]:
@@ -362,7 +592,10 @@ class InputInspector:
                     f"Se esperaban {len(self.valid_systems)} filas "
                     f"({', '.join(sorted(self.valid_systems))}), pero se encontraron {len(rows)}."
                 ),
-                details={"path": str(path), "rows": len(rows)},
+                details={
+                    "path": self.relative_path(path),
+                    "rows": len(rows),
+                },
             )
             return
 
@@ -542,7 +775,10 @@ class InputInspector:
                 severity="critical",
                 status="fail",
                 message="El diccionario barra balance → punto retiro Armonización tiene errores.",
-                details={"issues": invalid[:50], "total_issues": len(invalid)},
+                details={
+                    "issues": invalid[:50],
+                    "total_issues": len(invalid),
+                },
             )
         else:
             self.add_check(
@@ -622,7 +858,10 @@ class InputInspector:
                 severity="critical",
                 status="fail",
                 message="El diccionario nudo nacional → barra CMg tiene errores.",
-                details={"issues": invalid[:50], "total_issues": len(invalid)},
+                details={
+                    "issues": invalid[:50],
+                    "total_issues": len(invalid),
+                },
             )
         else:
             self.add_check(
@@ -637,6 +876,7 @@ class InputInspector:
         if path is None or not path.exists() or not path.is_file():
             return
 
+        workbook = None
         try:
             workbook = load_workbook(path, read_only=True, data_only=True)
         except Exception as exc:
@@ -649,32 +889,41 @@ class InputInspector:
             )
             return
 
-        available = workbook.sheetnames
-        missing = [sheet for sheet in REQUIRED_FR_SHEETS if sheet not in available]
+        try:
+            available = workbook.sheetnames
+            missing = [sheet for sheet in REQUIRED_FR_SHEETS if sheet not in available]
 
-        if missing:
-            self.add_check(
-                name="factores_referenciacion.hojas",
-                severity="critical",
-                status="fail",
-                message=f"Faltan hojas FR esperadas: {', '.join(missing)}",
-                details={"path": str(path), "available_sheets": available, "missing": missing},
-            )
-        else:
-            self.add_check(
-                name="factores_referenciacion.hojas",
-                severity="critical",
-                status="ok",
-                message="Excel de FR contiene hojas esperadas FR_SistemaA-F.",
-                details={"path": str(path), "sheets": REQUIRED_FR_SHEETS},
-            )
-
-        workbook.close()
+            if missing:
+                self.add_check(
+                    name="factores_referenciacion.hojas",
+                    severity="critical",
+                    status="fail",
+                    message=f"Faltan hojas FR esperadas: {', '.join(missing)}",
+                    details={
+                        "path": self.relative_path(path),
+                        "available_sheets": available,
+                        "missing": missing,
+                    },
+                )
+            else:
+                self.add_check(
+                    name="factores_referenciacion.hojas",
+                    severity="critical",
+                    status="ok",
+                    message="Excel de FR contiene hojas esperadas FR_SistemaA-F.",
+                    details={
+                        "path": self.relative_path(path),
+                        "sheets": REQUIRED_FR_SHEETS,
+                    },
+                )
+        finally:
+            workbook.close()
 
     def check_contracts_workbook(self, path: Path | None) -> None:
         if path is None or not path.exists() or not path.is_file():
             return
 
+        workbook = None
         try:
             workbook = load_workbook(path, read_only=True, data_only=True)
         except Exception as exc:
@@ -687,27 +936,31 @@ class InputInspector:
             )
             return
 
-        if not workbook.sheetnames:
-            self.add_check(
-                name="contratos_regulados.hojas",
-                severity="critical",
-                status="fail",
-                message="El Excel de contratos regulados no contiene hojas.",
-                details={"path": str(path)},
-            )
-        else:
-            self.add_check(
-                name="contratos_regulados.hojas",
-                severity="critical",
-                status="ok",
-                message=(
-                    f"Excel de contratos regulados abierto correctamente: "
-                    f"{len(workbook.sheetnames)} hoja(s)."
-                ),
-                details={"path": str(path), "sheets": workbook.sheetnames},
-            )
-
-        workbook.close()
+        try:
+            if not workbook.sheetnames:
+                self.add_check(
+                    name="contratos_regulados.hojas",
+                    severity="critical",
+                    status="fail",
+                    message="El Excel de contratos regulados no contiene hojas.",
+                    details={"path": self.relative_path(path)},
+                )
+            else:
+                self.add_check(
+                    name="contratos_regulados.hojas",
+                    severity="critical",
+                    status="ok",
+                    message=(
+                        f"Excel de contratos regulados abierto correctamente: "
+                        f"{len(workbook.sheetnames)} hoja(s)."
+                    ),
+                    details={
+                        "path": self.relative_path(path),
+                        "sheets": workbook.sheetnames,
+                    },
+                )
+        finally:
+            workbook.close()
 
     def run(self) -> dict[str, Any]:
         started_at = datetime.now()
@@ -720,17 +973,31 @@ class InputInspector:
         ensure_dir(run_dir / "reports")
         ensure_dir(run_dir / "exports")
 
+        self.check_calendar_configuration()
+
         paths = {
             "balance_norte": self.path_from_config("inputs", "balance_valorizado", "norte"),
             "balance_sur": self.path_from_config("inputs", "balance_valorizado", "sur"),
             "cmg": self.path_from_config("inputs", "cmg", "archivo"),
             "factores_perdida": self.path_from_config("inputs", "factores_perdida", "archivo"),
             "factores_referenciacion": self.path_from_config(
-                "inputs", "factores_referenciacion", "archivo"
+                "inputs",
+                "factores_referenciacion",
+                "archivo",
             ),
-            "contratos_regulados": self.path_from_config("inputs", "contratos_regulados", "archivo"),
-            "mapping_barra": self.path_from_config("mappings", "barra_balance_a_punto_retiro_armo"),
-            "mapping_cmg": self.path_from_config("mappings", "nudo_nacional_a_barra_cmg"),
+            "contratos_regulados": self.path_from_config(
+                "inputs",
+                "contratos_regulados",
+                "archivo",
+            ),
+            "mapping_barra": self.path_from_config(
+                "mappings",
+                "barra_balance_a_punto_retiro_armo",
+            ),
+            "mapping_cmg": self.path_from_config(
+                "mappings",
+                "nudo_nacional_a_barra_cmg",
+            ),
         }
 
         for label, path in paths.items():
@@ -739,9 +1006,24 @@ class InputInspector:
         self.check_filename_contains_semestre("mapping_barra", paths["mapping_barra"])
         self.check_filename_contains_semestre("mapping_cmg", paths["mapping_cmg"])
 
-        self.check_csv_columns("balance_norte", paths["balance_norte"], REQUIRED_BALANCE_COLUMNS)
-        self.check_csv_columns("balance_sur", paths["balance_sur"], REQUIRED_BALANCE_COLUMNS)
-        self.check_csv_columns("cmg", paths["cmg"], REQUIRED_CMG_COLUMNS)
+        self.check_csv_columns(
+            "balance_norte",
+            paths["balance_norte"],
+            REQUIRED_BALANCE_COLUMNS,
+            exact=True,
+        )
+        self.check_csv_columns(
+            "balance_sur",
+            paths["balance_sur"],
+            REQUIRED_BALANCE_COLUMNS,
+            exact=True,
+        )
+        self.check_csv_columns(
+            "cmg",
+            paths["cmg"],
+            REQUIRED_CMG_COLUMNS,
+            exact=True,
+        )
 
         self.check_factores_perdida(paths["factores_perdida"])
         self.check_fr_workbook(paths["factores_referenciacion"])
@@ -757,6 +1039,9 @@ class InputInspector:
         warnings = sum(1 for check in self.checks if check.severity == "warning")
         ok = sum(1 for check in self.checks if check.status == "ok")
 
+        manifest_path = manifest_dir / f"inspeccion_entradas_{self.cfg.periodo}.json"
+        log_path = logs_dir / f"inspeccion_entradas_{self.cfg.periodo}.log"
+
         report = {
             "automatizacion": "diferencias-compra",
             "etapa": "inspeccion_entradas",
@@ -770,6 +1055,7 @@ class InputInspector:
             "compute_hash": self.compute_hash,
             "root": str(self.cfg.root),
             "run_dir": str(run_dir),
+            "calendar": self.calendar_summary(),
             "summary": {
                 "critical_errors": critical_errors,
                 "warnings": warnings,
@@ -779,26 +1065,55 @@ class InputInspector:
             },
             "files": self.files,
             "checks": [asdict(check) for check in self.checks],
+            "artifacts": {
+                "manifest": str(manifest_path),
+                "log": str(log_path),
+            },
         }
 
-        manifest_path = manifest_dir / f"inspeccion_entradas_{self.cfg.periodo}.json"
+        report_json = _json_safe(report)
+
         manifest_path.write_text(
-            json.dumps(report, ensure_ascii=False, indent=2),
+            json.dumps(report_json, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
 
-        log_path = logs_dir / f"inspeccion_entradas_{self.cfg.periodo}.log"
-        log_path.write_text(_build_log_text(report), encoding="utf-8")
+        log_path.write_text(_build_log_text(report_json), encoding="utf-8")
 
-        report["artifacts"] = {
-            "manifest": str(manifest_path),
-            "log": str(log_path),
-        }
+        return report_json
 
-        return report
+
+def _json_safe(value: Any) -> Any:
+    if value is None or isinstance(value, str | int | float | bool):
+        return value
+
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+
+    if isinstance(value, Path):
+        return str(value)
+
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+
+    if isinstance(value, list | tuple):
+        return [_json_safe(item) for item in value]
+
+    if isinstance(value, set):
+        return sorted(_json_safe(item) for item in value)
+
+    try:
+        if hasattr(value, "item"):
+            return _json_safe(value.item())
+    except Exception:
+        pass
+
+    return str(value)
 
 
 def _build_log_text(report: dict[str, Any]) -> str:
+    calendar_details = report.get("calendar", {})
+
     lines = [
         f"Automatización: {report['automatizacion']}",
         f"Etapa: {report['etapa']}",
@@ -807,6 +1122,14 @@ def _build_log_text(report: dict[str, Any]) -> str:
         f"Estado: {report['summary']['status']}",
         f"Errores críticos: {report['summary']['critical_errors']}",
         f"Advertencias: {report['summary']['warnings']}",
+        "",
+        "Calendario operacional:",
+        f"- tipo_mes: {calendar_details.get('tipo_mes')}",
+        f"- tipo_evento: {calendar_details.get('tipo_evento')}",
+        f"- zona_horaria: {calendar_details.get('zona_horaria')}",
+        f"- cuartos_base_sin_cambio_horario: {calendar_details.get('cuartos_base_sin_cambio_horario')}",
+        f"- ajuste_cuartos_hora: {calendar_details.get('ajuste_cuartos_hora')}",
+        f"- cuartos_hora_esperados: {calendar_details.get('cuartos_hora_esperados')}",
         "",
         "Checks:",
     ]
@@ -843,6 +1166,7 @@ def render_report(report: dict[str, Any]) -> None:
 
     summary = report["summary"]
     status = "OK" if summary["status"] == "ok" else "FAIL"
+    calendar_details = report.get("calendar", {})
 
     panel_text = (
         f"[bold]Período:[/bold] {report['periodo']}\n"
@@ -850,7 +1174,9 @@ def render_report(report: dict[str, Any]) -> None:
         f"[bold]Estado:[/bold] {status}\n"
         f"[bold]Errores críticos:[/bold] {summary['critical_errors']}\n"
         f"[bold]Advertencias:[/bold] {summary['warnings']}\n"
-        f"[bold]Checks OK:[/bold] {summary['ok']}"
+        f"[bold]Checks OK:[/bold] {summary['ok']}\n"
+        f"[bold]Tipo mes:[/bold] {calendar_details.get('tipo_mes')}\n"
+        f"[bold]Cuartos esperados:[/bold] {calendar_details.get('cuartos_hora_esperados')}"
     )
 
     console.print(Panel(panel_text, title="Inspección de entradas"))
