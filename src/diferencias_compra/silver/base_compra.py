@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 import polars as pl
 
-from diferencias_compra.config import ProjectConfig, load_project_config
+from diferencias_compra.config import ConfigError, ProjectConfig, load_project_config
 from diferencias_compra.io.paths import ensure_dir, human_size, make_run_id
 
 
@@ -109,6 +109,19 @@ class SilverBaseCompraBuilder:
         - incorporar CMg de compra;
         - construir energía de compra en nudo nacional.
 
+    Regla temporal v0.3.0:
+        La llave operacional de tiempo es siempre cuarto_hora.
+
+        El CMg de compra se cruza exclusivamente por:
+
+            periodo + cuarto_hora + nombre_barra_cmg_key
+
+        No se usa fecha, hora civil ni Fecha_Medicion como llave de cruce.
+        Esto es esencial para meses con cambio horario en Chile, porque abril
+        puede contener hora civil repetida/HORA=25 y septiembre puede omitir una
+        hora civil. La validación de cantidad esperada de cuartos se obtiene de
+        config/calendars/{anio}.yml.
+
     Esta etapa NO cruza contratos.
     Esta etapa NO aplica prorrata contractual.
     Esta etapa NO calcula Diferencias por Compra finales.
@@ -128,6 +141,7 @@ class SilverBaseCompraBuilder:
         self.semestre = self._resolve_semestre()
         self.root = self.cfg.root
         self.overwrite = overwrite
+        self.calendar_period = dict(self.cfg.calendar_period or {})
 
         self.checks: list[SilverCheck] = []
 
@@ -170,6 +184,126 @@ class SilverBaseCompraBuilder:
             return str(path.relative_to(self.root))
         except ValueError:
             return str(path)
+
+    def calendar_summary(self) -> dict[str, Any]:
+        return {
+            "periodo": self.periodo,
+            "anio": self.anio,
+            "mes": self.mes,
+            "semestre": self.semestre,
+            "zona_horaria": self.calendar_period.get("zona_horaria"),
+            "tipo_mes": self.calendar_period.get("tipo_mes", "normal"),
+            "tipo_evento": self.calendar_period.get("tipo_evento"),
+            "cuartos_base_sin_cambio_horario": self.calendar_period.get(
+                "cuartos_base_sin_cambio_horario"
+            ),
+            "ajuste_cuartos_hora": self.calendar_period.get("ajuste_cuartos_hora", 0),
+            "cuartos_hora_esperados": self.expected_quarters(),
+            "llave_temporal_operacional": self.calendar_period.get(
+                "llave_temporal_operacional",
+                "cuarto_hora",
+            ),
+            "cmg_join_key": [
+                "periodo",
+                "cuarto_hora",
+                "nombre_barra_cmg_key",
+            ],
+            "nota": (
+                "Silver base compra no usa fecha/hora civil como llave de cruce. "
+                "El cruce de CMg se realiza por periodo + cuarto_hora + nombre_barra_cmg_key."
+            ),
+        }
+
+    def expected_quarters(self) -> int:
+        value = self.calendar_period.get("cuartos_hora_esperados")
+        if value is None:
+            raise ConfigError(
+                f"No existe cuartos_hora_esperados en calendario operacional: {self.periodo}"
+            )
+        return int(value)
+
+    def validate_calendar_configuration(self) -> bool:
+        required = [
+            "periodo",
+            "anio",
+            "mes",
+            "tipo_mes",
+            "cuartos_base_sin_cambio_horario",
+            "ajuste_cuartos_hora",
+            "cuartos_hora_esperados",
+        ]
+        missing = [key for key in required if key not in self.calendar_period]
+
+        if missing:
+            self.add_check(
+                name="calendario_operacional.configuracion",
+                severity="critical",
+                status="fail",
+                message="Faltan claves obligatorias del calendario operacional.",
+                details={
+                    "missing": missing,
+                    "periodo": self.periodo,
+                    "calendar_period": self.calendar_period,
+                },
+            )
+            return False
+
+        issues: list[dict[str, Any]] = []
+
+        if str(self.calendar_period.get("periodo")) != self.periodo:
+            issues.append(
+                {
+                    "error": "periodo_no_coincide",
+                    "valor": self.calendar_period.get("periodo"),
+                    "esperado": self.periodo,
+                }
+            )
+
+        if int(self.calendar_period.get("anio")) != self.anio:
+            issues.append(
+                {
+                    "error": "anio_no_coincide",
+                    "valor": self.calendar_period.get("anio"),
+                    "esperado": self.anio,
+                }
+            )
+
+        if int(self.calendar_period.get("mes")) != self.mes:
+            issues.append(
+                {
+                    "error": "mes_no_coincide",
+                    "valor": self.calendar_period.get("mes"),
+                    "esperado": self.mes,
+                }
+            )
+
+        expected_quarters = self.expected_quarters()
+        if expected_quarters <= 0:
+            issues.append(
+                {
+                    "error": "cuartos_hora_esperados_invalido",
+                    "valor": expected_quarters,
+                }
+            )
+
+        if issues:
+            self.add_check(
+                name="calendario_operacional.configuracion",
+                severity="critical",
+                status="fail",
+                message="La configuración de calendario operacional tiene inconsistencias.",
+                details={"issues": issues, "calendar": self.calendar_summary()},
+            )
+            return False
+
+        self.add_check(
+            name="calendario_operacional.configuracion",
+            severity="critical",
+            status="ok",
+            message="Calendario operacional resuelto correctamente para silver base compra.",
+            details={"calendar": self.calendar_summary()},
+        )
+        return True
 
     def input_paths(self) -> dict[str, Path]:
         return {
@@ -353,6 +487,93 @@ class SilverBaseCompraBuilder:
         )
         return True
 
+    def _quarter_summary_from_lazyframe(self, lf: pl.LazyFrame) -> dict[str, Any]:
+        return (
+            lf.filter(pl.col("cuarto_hora").is_not_null())
+            .select(
+                [
+                    pl.col("cuarto_hora").min().alias("cuarto_hora_min"),
+                    pl.col("cuarto_hora").max().alias("cuarto_hora_max"),
+                    pl.col("cuarto_hora").n_unique().alias("cuartos_hora_distintos"),
+                ]
+            )
+            .collect()
+            .to_dicts()[0]
+        )
+
+    def _add_quarter_coverage_check(
+        self,
+        *,
+        check_prefix: str,
+        lf: pl.LazyFrame,
+        severity: str = "critical",
+    ) -> int:
+        expected_quarters = self.expected_quarters()
+        summary = self._quarter_summary_from_lazyframe(lf)
+        actual_quarters = int(summary.get("cuartos_hora_distintos") or 0)
+
+        has_global_gaps = (
+            summary.get("cuarto_hora_min") != 1
+            or summary.get("cuarto_hora_max") != actual_quarters
+        )
+
+        if has_global_gaps:
+            self.add_check(
+                name=f"{check_prefix}.cobertura_temporal_global",
+                severity="critical",
+                status="fail",
+                message="La secuencia global de Cuarto de Hora no es correlativa desde 1.",
+                details={
+                    "found": summary,
+                    "expected_rule": (
+                        "cuarto_hora_min = 1 y "
+                        "cuarto_hora_max = cuartos_hora_distintos"
+                    ),
+                    "calendar": self.calendar_summary(),
+                },
+            )
+        else:
+            self.add_check(
+                name=f"{check_prefix}.cobertura_temporal_global",
+                severity=severity,
+                status="ok",
+                message="Secuencia global de Cuarto de Hora correlativa.",
+                details={
+                    "found": summary,
+                    "calendar": self.calendar_summary(),
+                },
+            )
+
+        if actual_quarters != expected_quarters:
+            self.add_check(
+                name=f"{check_prefix}.cantidad_cuartos_hora_mes",
+                severity="critical",
+                status="fail",
+                message=(
+                    "La cantidad de cuartos de hora no coincide con el calendario "
+                    "operacional configurado."
+                ),
+                details={
+                    "found": summary,
+                    "expected_quarters": expected_quarters,
+                    "calendar": self.calendar_summary(),
+                },
+            )
+        else:
+            self.add_check(
+                name=f"{check_prefix}.cantidad_cuartos_hora_mes",
+                severity=severity,
+                status="ok",
+                message="Cantidad de cuartos de hora válida según calendario operacional.",
+                details={
+                    "found": summary,
+                    "expected_quarters": expected_quarters,
+                    "calendar": self.calendar_summary(),
+                },
+            )
+
+        return actual_quarters
+
     def validate_balance_content(self, balance_path: Path) -> int:
         lf = pl.scan_parquet(balance_path)
 
@@ -374,6 +595,11 @@ class SilverBaseCompraBuilder:
                 .ne(self.mes)
                 .sum()
                 .alias("mes_distinto"),
+                pl.col("cuarto_hora")
+                .cast(pl.Int64, strict=False)
+                .is_null()
+                .sum()
+                .alias("cuarto_hora_nulo"),
                 pl.col("punto_retiro_armo")
                 .cast(pl.Utf8, strict=False)
                 .fill_null("")
@@ -434,6 +660,7 @@ class SilverBaseCompraBuilder:
             "periodo_distinto": "Existen registros con período distinto al solicitado.",
             "anio_distinto": "Existen registros con año distinto al solicitado.",
             "mes_distinto": "Existen registros con mes distinto al solicitado.",
+            "cuarto_hora_nulo": "Existen registros con cuarto_hora nulo.",
             "punto_retiro_armo_vacio": "Existen registros sin punto_retiro_armo.",
             "nombre_corto_balance_vacio": "Existen registros sin nombre_corto_balance.",
             "energia_retiro_nula": "Existen registros con energia_retiro_kwh nula.",
@@ -459,6 +686,12 @@ class SilverBaseCompraBuilder:
                     message="Control superado.",
                     details={"rows": 0},
                 )
+
+        self._add_quarter_coverage_check(
+            check_prefix="balance_mapeado",
+            lf=lf,
+            severity="critical",
+        )
 
         self.add_check(
             name="balance_mapeado.totales",
@@ -1102,6 +1335,7 @@ class SilverBaseCompraBuilder:
                 pl.col("periodo").ne(self.periodo).sum().alias("periodo_distinto"),
                 pl.col("anio").ne(self.anio).sum().alias("anio_distinto"),
                 pl.col("mes").ne(self.mes).sum().alias("mes_distinto"),
+                pl.col("cuarto_hora").is_null().sum().alias("cuarto_hora_nulo"),
                 pl.col("nombre_barra_cmg_key").eq("").sum().alias("barra_cmg_vacia"),
                 pl.col("cmg_clp_kwh").is_null().sum().alias("cmg_nulo"),
                 pl.col("cmg_clp_kwh").lt(0).sum().alias("cmg_negativo"),
@@ -1134,6 +1368,7 @@ class SilverBaseCompraBuilder:
             "periodo_distinto": "Existen registros CMg con período distinto al solicitado.",
             "anio_distinto": "Existen registros CMg con año distinto al solicitado.",
             "mes_distinto": "Existen registros CMg con mes distinto al solicitado.",
+            "cuarto_hora_nulo": "Existen registros CMg con cuarto_hora nulo.",
             "barra_cmg_vacia": "Existen registros CMg con nombre_barra_cmg vacío.",
             "cmg_nulo": "Existen registros CMg nulos o inválidos.",
         }
@@ -1157,6 +1392,12 @@ class SilverBaseCompraBuilder:
                     message="Control superado.",
                     details={"rows": 0},
                 )
+
+        self._add_quarter_coverage_check(
+            check_prefix="cmg",
+            lf=lf,
+            severity="critical",
+        )
 
         for field, message in {
             "cmg_negativo": "Existen registros CMg negativos.",
@@ -1198,6 +1439,7 @@ class SilverBaseCompraBuilder:
                     "Existen duplicados CMg por período + cuarto_hora + nombre_barra_cmg."
                 ),
                 details={
+                    "join_key": ["periodo", "cuarto_hora", "nombre_barra_cmg_key"],
                     "examples": duplicates.to_dicts(),
                 },
             )
@@ -1207,7 +1449,39 @@ class SilverBaseCompraBuilder:
                 severity="critical",
                 status="ok",
                 message="No existen duplicados CMg por período + cuarto_hora + nombre_barra_cmg.",
-                details={},
+                details={
+                    "join_key": ["periodo", "cuarto_hora", "nombre_barra_cmg_key"]
+                },
+            )
+
+        expected_quarters = self.expected_quarters()
+        coverage_by_bar = (
+            lf.group_by("nombre_barra_cmg_key")
+            .agg(pl.col("cuarto_hora").n_unique().alias("cuartos_hora_distintos"))
+            .filter(pl.col("cuartos_hora_distintos") != expected_quarters)
+            .limit(100)
+            .collect()
+        )
+
+        if coverage_by_bar.height > 0:
+            self.add_check(
+                name="cmg.cobertura_por_barra",
+                severity="critical",
+                status="fail",
+                message="Existen barras CMg sin cobertura completa de cuartos de hora.",
+                details={
+                    "expected_quarters_per_bar": expected_quarters,
+                    "examples": coverage_by_bar.to_dicts(),
+                    "calendar": self.calendar_summary(),
+                },
+            )
+        else:
+            self.add_check(
+                name="cmg.cobertura_por_barra",
+                severity="critical",
+                status="ok",
+                message="Todas las barras CMg tienen cobertura completa de cuartos de hora.",
+                details={"expected_quarters_per_bar": expected_quarters},
             )
 
     def build_output_lazyframe(
@@ -1458,6 +1732,7 @@ class SilverBaseCompraBuilder:
         output_summary = lf.select(
             [
                 pl.len().alias("rows"),
+                pl.col("cuarto_hora").is_null().sum().alias("cuarto_hora_nulo"),
                 pl.col("factor_referenciacion").is_null().sum().alias("fr_nulo"),
                 pl.col("factor_perdida_energia").is_null().sum().alias("fp_nulo"),
                 pl.col("nombre_barra_cmg")
@@ -1524,7 +1799,14 @@ class SilverBaseCompraBuilder:
                 details={"rows": rows},
             )
 
+        self._add_quarter_coverage_check(
+            check_prefix="salida",
+            lf=lf,
+            severity="critical",
+        )
+
         critical_fields = {
+            "cuarto_hora_nulo": "Existen registros sin cuarto_hora.",
             "fr_nulo": "Existen registros sin factor_referenciacion.",
             "fp_nulo": "Existen registros sin factor_perdida_energia.",
             "barra_cmg_vacia": "Existen registros sin nombre_barra_cmg.",
@@ -1676,10 +1958,11 @@ class SilverBaseCompraBuilder:
 
         output: dict[str, Any] | None = None
 
+        calendar_ok = self.validate_calendar_configuration()
         inputs_ok = self.validate_input_files(input_paths)
         output_ok = self.validate_output_path(output_file)
 
-        if inputs_ok and output_ok:
+        if calendar_ok and inputs_ok and output_ok:
             schema_checks = [
                 self.validate_schema(
                     input_paths["balance_regulado_mapeado"],
@@ -1763,6 +2046,7 @@ class SilverBaseCompraBuilder:
                                 "anio": self.anio,
                                 "mes": self.mes,
                                 "semestre": self.semestre,
+                                "calendar": self.calendar_summary(),
                             },
                         )
 
@@ -1777,6 +2061,9 @@ class SilverBaseCompraBuilder:
         ok = sum(1 for check in self.checks if check.status == "ok")
         records = int(output["rows"]) if output else 0
 
+        manifest_path = manifest_dir / f"silver_base_compra_{self.periodo}.json"
+        log_path = logs_dir / f"silver_base_compra_{self.periodo}.log"
+
         report = {
             "automatizacion": "diferencias-compra",
             "etapa": "silver_base_compra",
@@ -1790,6 +2077,7 @@ class SilverBaseCompraBuilder:
             "elapsed_seconds": round((finished_at - started_at).total_seconds(), 3),
             "root": str(self.root),
             "run_dir": str(run_dir),
+            "calendar": self.calendar_summary(),
             "inputs": {
                 name: {
                     "archivo": self.relative_path(path),
@@ -1812,26 +2100,55 @@ class SilverBaseCompraBuilder:
                 "records": records,
             },
             "checks": [asdict(check) for check in self.checks],
+            "artifacts": {
+                "manifest": str(manifest_path),
+                "log": str(log_path),
+            },
         }
 
-        manifest_path = manifest_dir / f"silver_base_compra_{self.periodo}.json"
+        report_json = _json_safe(report)
+
         manifest_path.write_text(
-            json.dumps(report, ensure_ascii=False, indent=2, default=str),
+            json.dumps(report_json, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
 
-        log_path = logs_dir / f"silver_base_compra_{self.periodo}.log"
-        log_path.write_text(_build_log_text(report), encoding="utf-8")
+        log_path.write_text(_build_log_text(report_json), encoding="utf-8")
 
-        report["artifacts"] = {
-            "manifest": str(manifest_path),
-            "log": str(log_path),
-        }
+        return report_json
 
-        return report
+
+def _json_safe(value: Any) -> Any:
+    if value is None or isinstance(value, str | int | float | bool):
+        return value
+
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+
+    if isinstance(value, Path):
+        return str(value)
+
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+
+    if isinstance(value, list | tuple):
+        return [_json_safe(item) for item in value]
+
+    if isinstance(value, set):
+        return sorted(_json_safe(item) for item in value)
+
+    try:
+        if hasattr(value, "item"):
+            return _json_safe(value.item())
+    except Exception:
+        pass
+
+    return str(value)
 
 
 def _build_log_text(report: dict[str, Any]) -> str:
+    calendar_details = report.get("calendar", {})
+
     lines = [
         f"Automatización: {report['automatizacion']}",
         f"Etapa: {report['etapa']}",
@@ -1845,6 +2162,15 @@ def _build_log_text(report: dict[str, Any]) -> str:
         f"Registros generados: {report['summary']['records']}",
         f"Errores críticos: {report['summary']['critical_errors']}",
         f"Advertencias: {report['summary']['warnings']}",
+        "",
+        "Calendario operacional:",
+        f"- tipo_mes: {calendar_details.get('tipo_mes')}",
+        f"- tipo_evento: {calendar_details.get('tipo_evento')}",
+        f"- zona_horaria: {calendar_details.get('zona_horaria')}",
+        f"- ajuste_cuartos_hora: {calendar_details.get('ajuste_cuartos_hora')}",
+        f"- cuartos_hora_esperados: {calendar_details.get('cuartos_hora_esperados')}",
+        f"- llave_temporal_operacional: {calendar_details.get('llave_temporal_operacional')}",
+        f"- cmg_join_key: {calendar_details.get('cmg_join_key')}",
         "",
         "Checks:",
     ]
@@ -1892,6 +2218,7 @@ def render_silver_base_compra_report(report: dict[str, Any]) -> None:
 
     console = Console()
     summary = report["summary"]
+    calendar_details = report.get("calendar", {})
 
     status_render = (
         "[green]OK[/green]" if summary["status"] == "ok" else "[red]FAIL[/red]"
@@ -1907,6 +2234,9 @@ def render_silver_base_compra_report(report: dict[str, Any]) -> None:
         f"[bold]Registros generados:[/bold] {summary['records']}\n"
         f"[bold]Errores críticos:[/bold] {summary['critical_errors']}\n"
         f"[bold]Advertencias:[/bold] {summary['warnings']}\n"
+        f"[bold]Tipo mes:[/bold] {calendar_details.get('tipo_mes')}\n"
+        f"[bold]Cuartos esperados:[/bold] {calendar_details.get('cuartos_hora_esperados')}\n"
+        f"[bold]Join CMg:[/bold] periodo + cuarto_hora + nombre_barra_cmg_key\n"
         f"[bold]Duración:[/bold] {report['elapsed_seconds']} segundos"
     )
 

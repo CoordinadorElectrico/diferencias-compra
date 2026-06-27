@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -205,6 +205,7 @@ class GoldAuditoriaBuilder:
         self.root = self.cfg.root
         self.overwrite = overwrite
         self.verbose = verbose
+        self.calendar_period = dict(self.cfg.calendar_period or {})
 
         self.checks: list[GoldAuditCheck] = []
 
@@ -294,6 +295,394 @@ class GoldAuditoriaBuilder:
 
     def run_dir(self, run_id: str) -> Path:
         return self.root / "runs" / str(self.anio) / self.periodo / run_id
+
+
+    def calendar_summary(self) -> dict[str, Any]:
+        validacion_cmg = self.calendar_period.get("validacion_cmg") or {}
+        validacion_balance = self.calendar_period.get("validacion_balance") or {}
+
+        return {
+            "periodo": self.periodo,
+            "anio": self.anio,
+            "mes": self.mes,
+            "zona_horaria": self.calendar_period.get("zona_horaria"),
+            "tipo_mes": self.calendar_period.get("tipo_mes", "normal"),
+            "tipo_evento": self.calendar_period.get("tipo_evento"),
+            "cuartos_base_sin_cambio_horario": self.calendar_period.get(
+                "cuartos_base_sin_cambio_horario"
+            ),
+            "ajuste_cuartos_hora": self.calendar_period.get("ajuste_cuartos_hora"),
+            "cuartos_hora_esperados": self.calendar_period.get("cuartos_hora_esperados"),
+            "llave_temporal_operacional": self.calendar_period.get(
+                "llave_temporal_operacional",
+                "cuarto_hora",
+            ),
+            "cmg": {
+                "hora_minima_valida": validacion_cmg.get("hora_minima_valida"),
+                "hora_maxima_valida": validacion_cmg.get("hora_maxima_valida"),
+                "permite_hora_25": validacion_cmg.get("permite_hora_25"),
+                "intervalo_esperado_minutos": validacion_cmg.get(
+                    "intervalo_esperado_minutos"
+                ),
+                "minutos_validos": validacion_cmg.get("minutos_validos"),
+            },
+            "balance": {
+                "permite_fecha_medicion_duplicada": validacion_balance.get(
+                    "permite_fecha_medicion_duplicada"
+                ),
+                "permite_hora_civil_duplicada": validacion_balance.get(
+                    "permite_hora_civil_duplicada"
+                ),
+                "permite_hora_civil_saltada": validacion_balance.get(
+                    "permite_hora_civil_saltada"
+                ),
+            },
+        }
+
+    def expected_quarters(self) -> int:
+        value = self.calendar_period.get("cuartos_hora_esperados")
+        if value is None:
+            return 0
+        return int(value)
+
+    def validate_calendar_configuration(self) -> None:
+        required = [
+            "periodo",
+            "anio",
+            "mes",
+            "tipo_mes",
+            "cuartos_base_sin_cambio_horario",
+            "ajuste_cuartos_hora",
+            "cuartos_hora_esperados",
+            "validacion_cmg",
+            "validacion_balance",
+        ]
+
+        missing = [key for key in required if key not in self.calendar_period]
+
+        if missing:
+            self.add_check(
+                name="calendario_operacional.configuracion",
+                category="calendar",
+                severity="critical",
+                status="fail",
+                message="Faltan claves obligatorias del calendario operacional.",
+                details={
+                    "missing": missing,
+                    "periodo": self.periodo,
+                    "calendar_period": self.calendar_period,
+                },
+            )
+            return
+
+        issues: list[dict[str, Any]] = []
+
+        if str(self.calendar_period.get("periodo")) != self.periodo:
+            issues.append(
+                {
+                    "error": "periodo_no_coincide",
+                    "valor": self.calendar_period.get("periodo"),
+                    "esperado": self.periodo,
+                }
+            )
+
+        try:
+            if int(self.calendar_period.get("anio")) != self.anio:
+                issues.append(
+                    {
+                        "error": "anio_no_coincide",
+                        "valor": self.calendar_period.get("anio"),
+                        "esperado": self.anio,
+                    }
+                )
+        except Exception:
+            issues.append(
+                {
+                    "error": "anio_no_numerico",
+                    "valor": self.calendar_period.get("anio"),
+                }
+            )
+
+        try:
+            if int(self.calendar_period.get("mes")) != self.mes:
+                issues.append(
+                    {
+                        "error": "mes_no_coincide",
+                        "valor": self.calendar_period.get("mes"),
+                        "esperado": self.mes,
+                    }
+                )
+        except Exception:
+            issues.append(
+                {
+                    "error": "mes_no_numerico",
+                    "valor": self.calendar_period.get("mes"),
+                }
+            )
+
+        try:
+            expected_quarters = self.expected_quarters()
+        except Exception:
+            expected_quarters = 0
+            issues.append(
+                {
+                    "error": "cuartos_hora_esperados_no_numerico",
+                    "valor": self.calendar_period.get("cuartos_hora_esperados"),
+                }
+            )
+
+        if expected_quarters <= 0:
+            issues.append(
+                {
+                    "error": "cuartos_hora_esperados_invalido",
+                    "valor": expected_quarters,
+                }
+            )
+
+        if not isinstance(self.calendar_period.get("validacion_cmg"), dict):
+            issues.append(
+                {
+                    "error": "validacion_cmg_no_diccionario",
+                    "valor": repr(self.calendar_period.get("validacion_cmg")),
+                }
+            )
+
+        if not isinstance(self.calendar_period.get("validacion_balance"), dict):
+            issues.append(
+                {
+                    "error": "validacion_balance_no_diccionario",
+                    "valor": repr(self.calendar_period.get("validacion_balance")),
+                }
+            )
+
+        if issues:
+            self.add_check(
+                name="calendario_operacional.configuracion",
+                category="calendar",
+                severity="critical",
+                status="fail",
+                message="La configuración de calendario operacional tiene inconsistencias.",
+                details={
+                    "issues": issues,
+                    "calendar": self.calendar_summary(),
+                },
+            )
+            return
+
+        self.add_check(
+            name="calendario_operacional.configuracion",
+            category="calendar",
+            severity="critical",
+            status="ok",
+            message="Calendario operacional resuelto correctamente para auditoría gold.",
+            details={
+                "calendar": self.calendar_summary(),
+                "nota": (
+                    "La auditoría gold valida cobertura por Cuarto de Hora contra "
+                    "config/calendars/{anio}.yml. No usa fecha/hora civil como llave."
+                ),
+            },
+        )
+
+    def validate_temporal_coverage_object(
+        self,
+        con: duckdb.DuckDBPyConnection,
+        sql_object: str,
+        label: str,
+    ) -> None:
+        expected_quarters = self.expected_quarters()
+
+        row = con.execute(
+            f"""
+            SELECT
+                COUNT(*) AS total_rows,
+                COUNT(DISTINCT CAST(cuarto_hora AS INTEGER)) AS cuartos_hora_distintos,
+                MIN(CAST(cuarto_hora AS INTEGER)) AS cuarto_hora_min,
+                MAX(CAST(cuarto_hora AS INTEGER)) AS cuarto_hora_max,
+                SUM(CASE WHEN cuarto_hora IS NULL THEN 1 ELSE 0 END) AS cuarto_hora_nulo,
+                SUM(
+                    CASE
+                        WHEN cuarto_hora IS NOT NULL
+                         AND CAST(cuarto_hora AS INTEGER) < 1
+                        THEN 1
+                        ELSE 0
+                    END
+                ) AS cuarto_hora_menor_a_1,
+                SUM(
+                    CASE
+                        WHEN cuarto_hora IS NOT NULL
+                         AND CAST(cuarto_hora AS INTEGER) > ?
+                        THEN 1
+                        ELSE 0
+                    END
+                ) AS cuarto_hora_mayor_a_esperado
+            FROM {sql_object}
+            WHERE CAST(periodo AS VARCHAR) = ?
+            """,
+            [expected_quarters, self.periodo],
+        ).fetchone()
+
+        summary = {
+            "object": sql_object,
+            "label": label,
+            "total_rows": int(row[0] or 0),
+            "cuartos_hora_distintos": int(row[1] or 0),
+            "cuarto_hora_min": int(row[2] or 0),
+            "cuarto_hora_max": int(row[3] or 0),
+            "cuarto_hora_nulo": int(row[4] or 0),
+            "cuarto_hora_menor_a_1": int(row[5] or 0),
+            "cuarto_hora_mayor_a_esperado": int(row[6] or 0),
+            "cuartos_hora_esperados": expected_quarters,
+            "calendar": self.calendar_summary(),
+        }
+
+        failures: list[dict[str, Any]] = []
+
+        if summary["total_rows"] <= 0:
+            failures.append({"error": "sin_registros_periodo"})
+
+        if summary["cuarto_hora_nulo"] > 0:
+            failures.append(
+                {
+                    "error": "cuarto_hora_nulo",
+                    "rows": summary["cuarto_hora_nulo"],
+                }
+            )
+
+        if summary["cuarto_hora_menor_a_1"] > 0:
+            failures.append(
+                {
+                    "error": "cuarto_hora_menor_a_1",
+                    "rows": summary["cuarto_hora_menor_a_1"],
+                }
+            )
+
+        if summary["cuarto_hora_mayor_a_esperado"] > 0:
+            failures.append(
+                {
+                    "error": "cuarto_hora_mayor_a_esperado",
+                    "rows": summary["cuarto_hora_mayor_a_esperado"],
+                    "cuartos_hora_esperados": expected_quarters,
+                }
+            )
+
+        if summary["cuartos_hora_distintos"] != expected_quarters:
+            failures.append(
+                {
+                    "error": "cantidad_cuartos_hora_no_coincide",
+                    "valor": summary["cuartos_hora_distintos"],
+                    "esperado": expected_quarters,
+                }
+            )
+
+        if summary["cuarto_hora_min"] != 1:
+            failures.append(
+                {
+                    "error": "cuarto_hora_min_no_es_1",
+                    "valor": summary["cuarto_hora_min"],
+                    "esperado": 1,
+                }
+            )
+
+        if summary["cuarto_hora_max"] != expected_quarters:
+            failures.append(
+                {
+                    "error": "cuarto_hora_max_no_coincide",
+                    "valor": summary["cuarto_hora_max"],
+                    "esperado": expected_quarters,
+                }
+            )
+
+        missing_examples: list[dict[str, Any]] = []
+        if failures and expected_quarters > 0:
+            missing_examples = self.query_to_dicts(
+                con,
+                f"""
+                WITH expected AS (
+                    SELECT range AS cuarto_hora
+                    FROM range(1, {expected_quarters + 1})
+                ),
+                observed AS (
+                    SELECT DISTINCT CAST(cuarto_hora AS INTEGER) AS cuarto_hora
+                    FROM {sql_object}
+                    WHERE CAST(periodo AS VARCHAR) = ?
+                      AND cuarto_hora IS NOT NULL
+                )
+                SELECT expected.cuarto_hora
+                FROM expected
+                LEFT JOIN observed
+                    ON expected.cuarto_hora = observed.cuarto_hora
+                WHERE observed.cuarto_hora IS NULL
+                ORDER BY expected.cuarto_hora
+                LIMIT 100
+                """,
+                [self.periodo],
+            )
+
+        if failures:
+            self.add_check(
+                name=f"{label}.cobertura_temporal",
+                category="calendar",
+                severity="critical",
+                status="fail",
+                message=(
+                    f"{sql_object} no cumple la cobertura temporal esperada "
+                    "según calendario operacional."
+                ),
+                metric_name="cuartos_hora_distintos",
+                expected_value=float(expected_quarters),
+                actual_value=float(summary["cuartos_hora_distintos"]),
+                difference_value=float(summary["cuartos_hora_distintos"] - expected_quarters),
+                tolerance_value=0.0,
+                unit="quarters",
+                details={
+                    "summary": summary,
+                    "failures": failures,
+                    "missing_quarter_examples": missing_examples,
+                    "nota": (
+                        "La cobertura se valida por Cuarto de Hora. No se usa "
+                        "Fecha_Medicion ni HORA civil como llave temporal."
+                    ),
+                },
+            )
+            return
+
+        self.add_check(
+            name=f"{label}.cobertura_temporal",
+            category="calendar",
+            severity="critical",
+            status="ok",
+            message=(
+                f"{sql_object} cubre todos los cuartos de hora esperados "
+                "según calendario operacional."
+            ),
+            metric_name="cuartos_hora_distintos",
+            expected_value=float(expected_quarters),
+            actual_value=float(summary["cuartos_hora_distintos"]),
+            difference_value=0.0,
+            tolerance_value=0.0,
+            unit="quarters",
+            details={
+                "summary": summary,
+                "nota": (
+                    "Validación compatible con meses normales, retraso de reloj "
+                    "(+4 cuartos) y adelanto de reloj (-4 cuartos)."
+                ),
+            },
+        )
+
+    def validate_temporal_coverage(self, con: duckdb.DuckDBPyConnection) -> None:
+        self.validate_temporal_coverage_object(
+            con=con,
+            sql_object="silver.base_compra_grupo_15min",
+            label="silver.base_compra",
+        )
+        self.validate_temporal_coverage_object(
+            con=con,
+            sql_object=BASE_FACT_TABLE,
+            label="gold.base_fact",
+        )
+
 
     def database_path(self) -> Path:
         return (
@@ -1812,6 +2201,9 @@ class GoldAuditoriaBuilder:
                 self.progress("Preparando tablas de auditoría...")
                 self.create_audit_tables(con)
 
+                self.progress("Validando calendario operacional...")
+                self.validate_calendar_configuration()
+
                 self.progress("Validando objetos requeridos...")
                 self.validate_required_objects(con)
 
@@ -1822,6 +2214,10 @@ class GoldAuditoriaBuilder:
                 if not self.has_critical_errors():
                     self.progress("Validando consistencia de período...")
                     self.validate_period_consistency(con)
+
+                if not self.has_critical_errors():
+                    self.progress("Validando cobertura temporal gold...")
+                    self.validate_temporal_coverage(con)
 
                 if not self.has_critical_errors():
                     self.progress("Validando arquitectura gold...")
@@ -1914,6 +2310,9 @@ class GoldAuditoriaBuilder:
         )
         ok = sum(1 for check in self.checks if check.status == "ok")
 
+        manifest_path = manifest_dir / f"gold_auditoria_{self.periodo}.json"
+        log_path = logs_dir / f"gold_auditoria_{self.periodo}.log"
+
         report = {
             "automatizacion": "diferencias-compra",
             "etapa": "gold_auditoria",
@@ -1929,6 +2328,7 @@ class GoldAuditoriaBuilder:
             "database_path": str(database_path),
             "audit_table": AUDIT_TABLE,
             "audit_summary_table": AUDIT_SUMMARY_TABLE,
+            "calendar": self.calendar_summary(),
             "output": output,
             "overwrite": self.overwrite,
             "summary": {
@@ -1942,25 +2342,53 @@ class GoldAuditoriaBuilder:
                 "audit_summary_table": AUDIT_SUMMARY_TABLE,
             },
             "checks": [asdict(check) for check in self.checks],
+            "artifacts": {
+                "manifest": str(manifest_path),
+                "log": str(log_path),
+            },
         }
 
-        manifest_path = manifest_dir / f"gold_auditoria_{self.periodo}.json"
+        report_json = _json_safe(report)
+
         manifest_path.write_text(
-            json.dumps(report, ensure_ascii=False, indent=2, default=str),
+            json.dumps(report_json, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
 
-        log_path = logs_dir / f"gold_auditoria_{self.periodo}.log"
-        log_path.write_text(_build_log_text(report), encoding="utf-8")
-
-        report["artifacts"] = {
-            "manifest": str(manifest_path),
-            "log": str(log_path),
-        }
+        log_path.write_text(_build_log_text(report_json), encoding="utf-8")
 
         self.progress("Auditoría gold finalizada.")
 
-        return report
+        return report_json
+
+
+
+def _json_safe(value: Any) -> Any:
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+
+    if isinstance(value, Path):
+        return str(value)
+
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+
+    if isinstance(value, set):
+        return sorted(_json_safe(item) for item in value)
+
+    try:
+        if hasattr(value, "item"):
+            return _json_safe(value.item())
+    except Exception:
+        pass
+
+    return str(value)
 
 
 def _build_log_text(report: dict[str, Any]) -> str:
@@ -1978,6 +2406,14 @@ def _build_log_text(report: dict[str, Any]) -> str:
         f"Database path: {report['summary']['database_path']}",
         f"Audit table: {report['summary']['audit_table']}",
         f"Audit summary table: {report['summary']['audit_summary_table']}",
+        "",
+        "Calendario operacional:",
+        f"- tipo_mes: {report.get('calendar', {}).get('tipo_mes')}",
+        f"- tipo_evento: {report.get('calendar', {}).get('tipo_evento')}",
+        f"- zona_horaria: {report.get('calendar', {}).get('zona_horaria')}",
+        f"- cuartos_base_sin_cambio_horario: {report.get('calendar', {}).get('cuartos_base_sin_cambio_horario')}",
+        f"- ajuste_cuartos_hora: {report.get('calendar', {}).get('ajuste_cuartos_hora')}",
+        f"- cuartos_hora_esperados: {report.get('calendar', {}).get('cuartos_hora_esperados')}",
         "",
         "Checks:",
     ]
@@ -2068,6 +2504,8 @@ def render_gold_auditoria_report(report: dict[str, Any]) -> None:
         "[green]OK[/green]" if summary["status"] == "ok" else "[red]FAIL[/red]"
     )
 
+    calendar_details = report.get("calendar", {})
+
     panel_text = (
         f"[bold]Período:[/bold] {report['periodo']}\n"
         f"[bold]Año:[/bold] {report['anio']}\n"
@@ -2079,6 +2517,8 @@ def render_gold_auditoria_report(report: dict[str, Any]) -> None:
         f"[bold]Checks OK:[/bold] {summary['ok']}\n"
         f"[bold]Total checks:[/bold] {summary['total_checks']}\n"
         f"[bold]Duración:[/bold] {report['elapsed_seconds']} segundos\n"
+        f"[bold]Tipo mes:[/bold] {calendar_details.get('tipo_mes')}\n"
+        f"[bold]Cuartos esperados:[/bold] {calendar_details.get('cuartos_hora_esperados')}\n"
         f"[bold]Base DuckDB:[/bold] {summary['database_path']}\n"
         f"[bold]Tabla auditoría:[/bold] {summary['audit_table']}"
     )
