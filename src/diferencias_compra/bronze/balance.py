@@ -3,13 +3,13 @@ from __future__ import annotations
 import calendar
 import json
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 import polars as pl
 
-from diferencias_compra.config import ProjectConfig, load_project_config
+from diferencias_compra.config import ConfigError, ProjectConfig, load_project_config
 from diferencias_compra.io.hashing import sha256_file
 from diferencias_compra.io.paths import ensure_dir, human_size, make_run_id, resolve_path
 
@@ -64,7 +64,8 @@ class BronzeBalanceValorizadoBuilder:
 
     Criterios:
         - Se combinan ambos CSV en un solo Parquet mensual.
-        - Se conserva únicamente tipo == "R".
+        - Se conserva únicamente tipo == "R", o los tipos regulados definidos
+          en config/base.yml.
         - No se cambia la convención de signos.
         - medida_3 se guarda como medida_3_raw.
         - valorizado_CLP se guarda como valorizado_clp_raw.
@@ -72,6 +73,15 @@ class BronzeBalanceValorizadoBuilder:
         - Cuarto de Hora es la llave temporal operacional.
         - Fecha_Medicion se conserva para auditoría, pero no se usa como llave.
         - No se cruzan mappings, FR, FP ni CMg compra en esta capa.
+
+    Regla v0.3.0:
+        La validación temporal se resuelve desde config/calendars/{anio}.yml.
+
+        - En meses con retraso de reloj, se acepta una hora operacional adicional
+          y puede existir repetición de hora civil en Fecha_Medicion.
+        - En meses con adelanto de reloj, se acepta que falte la hora civil
+          saltada.
+        - En todos los casos, la llave operacional es Cuarto de Hora.
     """
 
     def __init__(
@@ -92,10 +102,13 @@ class BronzeBalanceValorizadoBuilder:
         self.separator = str(self.cfg.base.get("csv", {}).get("separador", ";"))
         self.regulated_types = {
             str(item).strip().upper()
-            for item in self.cfg.base.get("calculo", {})
-            .get("filtro_tipo_regulado", ["R"])
+            for item in self.cfg.base.get("calculo", {}).get(
+                "filtro_tipo_regulado",
+                ["R"],
+            )
         }
 
+        self.calendar_period = dict(self.cfg.calendar_period or {})
         self.checks: list[BronzeCheck] = []
 
     def add_check(
@@ -145,36 +158,156 @@ class BronzeBalanceValorizadoBuilder:
         output = self.output_path()
         return output.with_name(f"{output.stem}__{run_id}.tmp.parquet")
 
+    def balance_validation_policy(self) -> dict[str, Any]:
+        policy = self.calendar_period.get("validacion_balance") or {}
+        if not isinstance(policy, dict):
+            raise ConfigError(
+                "La política validacion_balance del calendario debe ser un "
+                f"diccionario: periodo={self.periodo}"
+            )
+        return policy
+
+    def safe_calendar_summary(self) -> dict[str, Any]:
+        try:
+            return self.calendar_summary()
+        except Exception as exc:
+            return {
+                "periodo": self.periodo,
+                "error": str(exc),
+            }
+
+    def calendar_summary(self) -> dict[str, Any]:
+        policy = self.balance_validation_policy()
+
+        return {
+            "periodo": self.periodo,
+            "anio": self.anio,
+            "mes": self.mes,
+            "zona_horaria": self.calendar_period.get("zona_horaria"),
+            "tipo_mes": self.calendar_period.get("tipo_mes", "normal"),
+            "tipo_evento": self.calendar_period.get("tipo_evento"),
+            "cuartos_por_hora": self.calendar_period.get("cuartos_por_hora", 4),
+            "minutos_por_cuarto": self.calendar_period.get("minutos_por_cuarto", 15),
+            "cuartos_base_sin_cambio_horario": self.base_quarters_without_dst(),
+            "ajuste_cuartos_hora": self.calendar_period.get("ajuste_cuartos_hora", 0),
+            "cuartos_hora_esperados": self.expected_quarters(),
+            "llave_temporal_operacional": self.calendar_period.get(
+                "llave_temporal_operacional",
+                "cuarto_hora",
+            ),
+            "permite_fecha_medicion_duplicada": bool(
+                policy.get("permite_fecha_medicion_duplicada", False)
+            ),
+            "permite_hora_civil_duplicada": bool(
+                policy.get("permite_hora_civil_duplicada", False)
+            ),
+            "permite_hora_civil_saltada": bool(
+                policy.get("permite_hora_civil_saltada", False)
+            ),
+            "cuarto_hora_debe_ser_correlativo": bool(
+                policy.get("cuarto_hora_debe_ser_correlativo", True)
+            ),
+        }
+
+    def allows_duplicate_civil_time(self) -> bool:
+        policy = self.balance_validation_policy()
+        return bool(
+            policy.get(
+                "permite_hora_civil_duplicada",
+                policy.get("permite_fecha_medicion_duplicada", False),
+            )
+        )
+
+    def allows_skipped_civil_time(self) -> bool:
+        policy = self.balance_validation_policy()
+        return bool(policy.get("permite_hora_civil_saltada", False))
+
     def base_quarters_without_dst(self) -> int:
+        value = self.calendar_period.get("cuartos_base_sin_cambio_horario")
+        if value is not None:
+            return int(value)
+
         days = calendar.monthrange(self.anio, self.mes)[1]
         return days * 24 * 4
 
+    def expected_quarters(self) -> int:
+        value = self.calendar_period.get("cuartos_hora_esperados")
+        if value is not None:
+            return int(value)
+
+        return self.base_quarters_without_dst()
+
     def classify_quarter_count(self, actual_quarters: int) -> dict[str, Any]:
         base_quarters = self.base_quarters_without_dst()
-        delta = actual_quarters - base_quarters
-
-        if delta == 0:
-            classification = "mes_sin_cambio_horario"
-            is_valid = True
-        elif delta == 4:
-            classification = "mes_con_retraso_reloj_una_hora"
-            is_valid = True
-        elif delta == -4:
-            classification = "mes_con_adelanto_reloj_una_hora"
-            is_valid = True
-        else:
-            classification = "cantidad_cuartos_hora_anomala"
-            is_valid = False
+        expected_quarters = self.expected_quarters()
+        delta_actual = actual_quarters - base_quarters
+        delta_expected = int(self.calendar_period.get("ajuste_cuartos_hora", 0))
 
         return {
             "base_quarters_without_dst": base_quarters,
+            "expected_quarters": expected_quarters,
             "actual_quarters": actual_quarters,
-            "delta_quarters": delta,
-            "delta_hours": delta / 4,
-            "classification": classification,
-            "is_valid": is_valid,
-            "valid_deltas": [-4, 0, 4],
+            "delta_actual_quarters": delta_actual,
+            "delta_expected_quarters": delta_expected,
+            "delta_actual_hours": delta_actual / 4,
+            "delta_expected_hours": delta_expected / 4,
+            "classification": self.calendar_period.get("tipo_mes", "normal"),
+            "configured_event_type": self.calendar_period.get("tipo_evento"),
+            "is_valid": actual_quarters == expected_quarters,
+            "source": "config/calendars",
         }
+
+    def validate_calendar_configuration(self) -> bool:
+        required = [
+            "periodo",
+            "anio",
+            "mes",
+            "tipo_mes",
+            "cuartos_base_sin_cambio_horario",
+            "ajuste_cuartos_hora",
+            "cuartos_hora_esperados",
+            "validacion_balance",
+        ]
+
+        missing = [key for key in required if key not in self.calendar_period]
+
+        if missing:
+            self.add_check(
+                name="balance.calendario_operacional",
+                severity="critical",
+                status="fail",
+                message="Faltan claves obligatorias del calendario operacional.",
+                details={
+                    "missing": missing,
+                    "periodo": self.periodo,
+                    "calendar_period": self.calendar_period,
+                },
+            )
+            return False
+
+        try:
+            summary = self.calendar_summary()
+        except Exception as exc:
+            self.add_check(
+                name="balance.calendario_operacional",
+                severity="critical",
+                status="fail",
+                message=f"No se pudo resolver la política de calendario del balance: {exc}",
+                details={
+                    "periodo": self.periodo,
+                    "calendar_period": self.calendar_period,
+                },
+            )
+            return False
+
+        self.add_check(
+            name="balance.calendario_operacional",
+            severity="critical",
+            status="ok",
+            message="Calendario operacional del balance resuelto correctamente.",
+            details=summary,
+        )
+        return True
 
     def has_critical_errors(self) -> bool:
         return any(
@@ -439,8 +572,12 @@ class BronzeBalanceValorizadoBuilder:
                     .str.to_uppercase()
                     .alias("tipo"),
                     pl.col("medida_3").str.strip_chars().alias("medida_3_raw_text"),
-                    pl.col("CMg[CLP/KWh]").str.strip_chars().alias("cmg_retiro_clp_kwh_raw_text"),
-                    pl.col("valorizado_CLP").str.strip_chars().alias("valorizado_clp_raw_text"),
+                    pl.col("CMg[CLP/KWh]")
+                    .str.strip_chars()
+                    .alias("cmg_retiro_clp_kwh_raw_text"),
+                    pl.col("valorizado_CLP")
+                    .str.strip_chars()
+                    .alias("valorizado_clp_raw_text"),
                     pl.lit(self.relative_path(path)).alias("archivo_origen"),
                     pl.col("fila_origen"),
                 ]
@@ -554,6 +691,200 @@ class BronzeBalanceValorizadoBuilder:
             compression="zstd",
         )
 
+    def validate_civil_time_behavior(self, lf: pl.LazyFrame) -> None:
+        """
+        Valida el comportamiento civil de Fecha_Medicion solo como auditoría.
+
+        No usa Fecha_Medicion como llave operacional. La validación principal
+        permanece en Cuarto de Hora.
+        """
+        permite_duplicada = self.allows_duplicate_civil_time()
+        permite_saltada = self.allows_skipped_civil_time()
+        policy = self.balance_validation_policy()
+
+        duplicate_lf = (
+            lf.filter(pl.col("fecha_medicion").is_not_null())
+            .group_by(
+                [
+                    "fuente_balance",
+                    "nombre_barra_balance",
+                    "tension_balance",
+                    "clave",
+                    "nombre_corto",
+                    "fecha_medicion",
+                ]
+            )
+            .agg(
+                [
+                    pl.len().alias("rows"),
+                    pl.col("cuarto_hora").n_unique().alias("cuartos_hora_distintos"),
+                    pl.col("cuarto_hora").min().alias("primer_cuarto_hora"),
+                    pl.col("cuarto_hora").max().alias("ultimo_cuarto_hora"),
+                ]
+            )
+            .filter(pl.col("cuartos_hora_distintos") > 1)
+        )
+
+        duplicate_count = int(duplicate_lf.select(pl.len()).collect().item())
+
+        if duplicate_count > 0:
+            duplicate_examples = duplicate_lf.limit(30).collect().to_dicts()
+
+            if permite_duplicada:
+                self.add_check(
+                    name="balance.fecha_medicion_civil_duplicada",
+                    severity="info",
+                    status="ok",
+                    message=(
+                        "Se detectó repetición de Fecha_Medicion por vector, "
+                        "permitida por calendario operacional."
+                    ),
+                    details={
+                        "duplicate_groups": duplicate_count,
+                        "examples": duplicate_examples,
+                        "calendar": self.calendar_summary(),
+                        "nota": (
+                            "En meses con retraso de reloj, la hora civil puede repetirse. "
+                            "No se considera duplicado operacional porque Cuarto de Hora "
+                            "permanece correlativo."
+                        ),
+                    },
+                )
+            else:
+                self.add_check(
+                    name="balance.fecha_medicion_civil_duplicada",
+                    severity="warning",
+                    status="warn",
+                    message=(
+                        "Se detectó repetición de Fecha_Medicion por vector en un período "
+                        "que no la declara como esperada."
+                    ),
+                    details={
+                        "duplicate_groups": duplicate_count,
+                        "examples": duplicate_examples,
+                        "calendar": self.calendar_summary(),
+                        "nota": (
+                            "No se bloquea en bronze porque Fecha_Medicion es campo de "
+                            "auditoría. Revisar si corresponde configurar calendario o "
+                            "analizar duplicidad de fuente."
+                        ),
+                    },
+                )
+        else:
+            self.add_check(
+                name="balance.fecha_medicion_civil_duplicada",
+                severity="info",
+                status="ok",
+                message="No se detectó repetición civil de Fecha_Medicion por vector.",
+                details={
+                    "duplicate_groups": 0,
+                    "permite_fecha_medicion_duplicada": permite_duplicada,
+                    "tipo_mes": self.calendar_period.get("tipo_mes", "normal"),
+                },
+            )
+
+        omitted_cfg = policy.get("fecha_hora_omitida_esperada") or {}
+
+        if permite_saltada and isinstance(omitted_cfg, dict) and omitted_cfg:
+            fecha = str(omitted_cfg.get("fecha_medicion", "")).strip()
+            hora_raw = omitted_cfg.get("hora")
+            minutos = omitted_cfg.get("minutos", [0, 15, 30, 45])
+
+            try:
+                hora = int(hora_raw)
+                minutos_int = [int(value) for value in minutos]
+            except Exception:
+                self.add_check(
+                    name="balance.hora_civil_saltada",
+                    severity="warning",
+                    status="warn",
+                    message=(
+                        "La configuración de hora civil omitida no pudo interpretarse "
+                        "completamente."
+                    ),
+                    details={
+                        "fecha_hora_omitida_esperada": omitted_cfg,
+                        "calendar": self.calendar_summary(),
+                    },
+                )
+                return
+
+            expr: pl.Expr | None = None
+            for minuto in minutos_int:
+                prefix = f"{fecha} {hora:02d}:{minuto:02d}:"
+                current = pl.col("fecha_medicion_raw").str.starts_with(prefix)
+                expr = current if expr is None else (expr | current)
+
+            present_rows = 0
+            if expr is not None:
+                present_rows = int(lf.filter(expr).select(pl.len()).collect().item())
+
+            if present_rows == 0:
+                self.add_check(
+                    name="balance.hora_civil_saltada",
+                    severity="info",
+                    status="ok",
+                    message=(
+                        "La hora civil configurada como omitida no aparece en el balance, "
+                        "según calendario operacional."
+                    ),
+                    details={
+                        "fecha_hora_omitida_esperada": omitted_cfg,
+                        "present_rows": present_rows,
+                        "calendar": self.calendar_summary(),
+                    },
+                )
+            else:
+                examples = (
+                    lf.filter(expr)
+                    .select(
+                        [
+                            "fuente_balance",
+                            "cuarto_hora",
+                            "fecha_medicion_raw",
+                            "nombre_barra_balance",
+                            "tension_balance",
+                            "clave",
+                            "nombre_corto",
+                            "fila_origen",
+                        ]
+                    )
+                    .limit(30)
+                    .collect()
+                    .to_dicts()
+                )
+
+                self.add_check(
+                    name="balance.hora_civil_saltada",
+                    severity="warning",
+                    status="warn",
+                    message=(
+                        "Se encontraron registros en una hora civil configurada como "
+                        "omitida por adelanto de reloj."
+                    ),
+                    details={
+                        "fecha_hora_omitida_esperada": omitted_cfg,
+                        "present_rows": present_rows,
+                        "examples": examples,
+                        "calendar": self.calendar_summary(),
+                        "nota": (
+                            "No se bloquea en bronze porque Fecha_Medicion es campo de "
+                            "auditoría. Revisar convención de timestamp del archivo."
+                        ),
+                    },
+                )
+        else:
+            self.add_check(
+                name="balance.hora_civil_saltada",
+                severity="info",
+                status="ok",
+                message="No aplica validación de hora civil saltada para este período.",
+                details={
+                    "permite_hora_civil_saltada": permite_saltada,
+                    "tipo_mes": self.calendar_period.get("tipo_mes", "normal"),
+                },
+            )
+
     def validate_temp_parquet(self, temp_file: Path) -> dict[str, Any]:
         lf = pl.scan_parquet(temp_file)
 
@@ -569,34 +900,54 @@ class BronzeBalanceValorizadoBuilder:
             )
             return {"rows": 0, "columns": 0}
 
-        nulls_critical = lf.select(
-            [
-                pl.col("cuarto_hora").is_null().sum().alias("cuarto_hora"),
-                (
-                    pl.col("nombre_barra_balance").is_null()
-                    | (pl.col("nombre_barra_balance") == "")
-                ).sum().alias("nombre_barra_balance"),
-                (
-                    pl.col("tension_balance").is_null()
-                    | (pl.col("tension_balance") == "")
-                ).sum().alias("tension_balance"),
-                (
-                    pl.col("clave").is_null()
-                    | (pl.col("clave") == "")
-                ).sum().alias("clave"),
-                (
-                    pl.col("nombre_corto").is_null()
-                    | (pl.col("nombre_corto") == "")
-                ).sum().alias("nombre_corto"),
-                (
-                    pl.col("tipo").is_null()
-                    | (pl.col("tipo") == "")
-                ).sum().alias("tipo"),
-                pl.col("medida_3_raw").is_null().sum().alias("medida_3_raw"),
-                pl.col("cmg_retiro_clp_kwh_raw").is_null().sum().alias("cmg_retiro_clp_kwh_raw"),
-                pl.col("valorizado_clp_raw").is_null().sum().alias("valorizado_clp_raw"),
-            ]
-        ).collect().to_dicts()[0]
+        nulls_critical = (
+            lf.select(
+                [
+                    pl.col("cuarto_hora").is_null().sum().alias("cuarto_hora"),
+                    (
+                        pl.col("nombre_barra_balance").is_null()
+                        | (pl.col("nombre_barra_balance") == "")
+                    )
+                    .sum()
+                    .alias("nombre_barra_balance"),
+                    (
+                        pl.col("tension_balance").is_null()
+                        | (pl.col("tension_balance") == "")
+                    )
+                    .sum()
+                    .alias("tension_balance"),
+                    (
+                        pl.col("clave").is_null()
+                        | (pl.col("clave") == "")
+                    )
+                    .sum()
+                    .alias("clave"),
+                    (
+                        pl.col("nombre_corto").is_null()
+                        | (pl.col("nombre_corto") == "")
+                    )
+                    .sum()
+                    .alias("nombre_corto"),
+                    (
+                        pl.col("tipo").is_null()
+                        | (pl.col("tipo") == "")
+                    )
+                    .sum()
+                    .alias("tipo"),
+                    pl.col("medida_3_raw").is_null().sum().alias("medida_3_raw"),
+                    pl.col("cmg_retiro_clp_kwh_raw")
+                    .is_null()
+                    .sum()
+                    .alias("cmg_retiro_clp_kwh_raw"),
+                    pl.col("valorizado_clp_raw")
+                    .is_null()
+                    .sum()
+                    .alias("valorizado_clp_raw"),
+                ]
+            )
+            .collect()
+            .to_dicts()[0]
+        )
 
         invalid_critical = {
             key: value for key, value in nulls_critical.items() if int(value) > 0
@@ -619,15 +970,21 @@ class BronzeBalanceValorizadoBuilder:
                 details={"validated_fields": list(nulls_critical.keys())},
             )
 
-        nulls_audit = lf.select(
-            [
-                pl.col("fecha_medicion").is_null().sum().alias("fecha_medicion"),
-                (
-                    pl.col("descripcion").is_null()
-                    | (pl.col("descripcion") == "")
-                ).sum().alias("descripcion"),
-            ]
-        ).collect().to_dicts()[0]
+        nulls_audit = (
+            lf.select(
+                [
+                    pl.col("fecha_medicion").is_null().sum().alias("fecha_medicion"),
+                    (
+                        pl.col("descripcion").is_null()
+                        | (pl.col("descripcion") == "")
+                    )
+                    .sum()
+                    .alias("descripcion"),
+                ]
+            )
+            .collect()
+            .to_dicts()[0]
+        )
 
         audit_warnings = {
             key: value for key, value in nulls_audit.items() if int(value) > 0
@@ -656,15 +1013,20 @@ class BronzeBalanceValorizadoBuilder:
                 details={"validated_fields": list(nulls_audit.keys())},
             )
 
-        quarter_summary = lf.select(
-            [
-                pl.col("cuarto_hora").min().alias("cuarto_hora_min"),
-                pl.col("cuarto_hora").max().alias("cuarto_hora_max"),
-                pl.col("cuarto_hora").n_unique().alias("cuartos_hora_distintos"),
-            ]
-        ).collect().to_dicts()[0]
+        quarter_summary = (
+            lf.select(
+                [
+                    pl.col("cuarto_hora").min().alias("cuarto_hora_min"),
+                    pl.col("cuarto_hora").max().alias("cuarto_hora_max"),
+                    pl.col("cuarto_hora").n_unique().alias("cuartos_hora_distintos"),
+                ]
+            )
+            .collect()
+            .to_dicts()[0]
+        )
 
         actual_quarters = int(quarter_summary["cuartos_hora_distintos"])
+        expected_quarters = self.expected_quarters()
         quarter_classification = self.classify_quarter_count(actual_quarters)
 
         has_global_gaps = (
@@ -687,44 +1049,67 @@ class BronzeBalanceValorizadoBuilder:
                         "cuarto_hora_min = 1 y "
                         "cuarto_hora_max = cuartos_hora_distintos"
                     ),
+                    "calendar": self.calendar_summary(),
                     "nota": (
-                        "No se exige días × 96 como regla rígida, porque puede haber "
-                        "cambio de hora en Chile."
+                        "No se exige días × 96 como regla rígida. La cantidad esperada "
+                        "se obtiene desde config/calendars/{anio}.yml."
                     ),
                 },
-            )
-        elif not quarter_classification["is_valid"]:
-            self.add_check(
-                name="balance.cantidad_cuartos_hora_mes",
-                severity="critical",
-                status="fail",
-                message=(
-                    "La cantidad de cuartos de hora del balance no coincide con un mes normal "
-                    "ni con un ajuste horario de ±1 hora."
-                ),
-                details=quarter_classification,
             )
         else:
             self.add_check(
                 name="balance.cobertura_temporal_global",
                 severity="critical",
                 status="ok",
+                message="Secuencia global de Cuarto de Hora del balance correlativa.",
+                details={
+                    "found": quarter_summary,
+                    "expected_rule": (
+                        "cuarto_hora_min = 1 y "
+                        "cuarto_hora_max = cuartos_hora_distintos"
+                    ),
+                    "llave_temporal_operacional": "cuarto_hora",
+                    "calendar": self.calendar_summary(),
+                },
+            )
+
+        if actual_quarters != expected_quarters:
+            self.add_check(
+                name="balance.cantidad_cuartos_hora_mes",
+                severity="critical",
+                status="fail",
                 message=(
-                    "Cobertura global de Cuarto de Hora válida considerando posible cambio "
-                    "de hora en Chile."
+                    "La cantidad de cuartos de hora del balance no coincide con "
+                    "el calendario operacional configurado."
                 ),
                 details={
                     "found": quarter_summary,
                     **quarter_classification,
-                    "llave_temporal_principal": "cuarto_hora",
+                    "calendar": self.calendar_summary(),
+                },
+            )
+        else:
+            self.add_check(
+                name="balance.cantidad_cuartos_hora_mes",
+                severity="critical",
+                status="ok",
+                message="Cantidad de cuartos de hora válida según calendario operacional.",
+                details={
+                    "found": quarter_summary,
+                    **quarter_classification,
+                    "calendar": self.calendar_summary(),
                 },
             )
 
-        invalid_ranges = lf.select(
-            [
-                (pl.col("cuarto_hora") < 1).sum().alias("cuarto_hora_menor_a_1"),
-            ]
-        ).collect().to_dicts()[0]
+        invalid_ranges = (
+            lf.select(
+                [
+                    (pl.col("cuarto_hora") < 1).sum().alias("cuarto_hora_menor_a_1"),
+                ]
+            )
+            .collect()
+            .to_dicts()[0]
+        )
 
         invalid_range_counts = {
             key: value for key, value in invalid_ranges.items() if int(value) > 0
@@ -736,7 +1121,10 @@ class BronzeBalanceValorizadoBuilder:
                 severity="critical",
                 status="fail",
                 message="Existen valores fuera de rango en campos temporales del balance.",
-                details=invalid_range_counts,
+                details={
+                    "issues": invalid_range_counts,
+                    "calendar": self.calendar_summary(),
+                },
             )
         else:
             self.add_check(
@@ -744,8 +1132,13 @@ class BronzeBalanceValorizadoBuilder:
                 severity="critical",
                 status="ok",
                 message="Rangos temporales del balance válidos.",
-                details={"cuarto_hora_minimo": 1},
+                details={
+                    "cuarto_hora_minimo": 1,
+                    "calendar": self.calendar_summary(),
+                },
             )
+
+        self.validate_civil_time_behavior(lf)
 
         duplicates = (
             lf.group_by(
@@ -781,6 +1174,7 @@ class BronzeBalanceValorizadoBuilder:
                         "cuarto_hora",
                     ],
                     "examples": duplicates.to_dicts(),
+                    "llave_temporal_operacional": "cuarto_hora",
                 },
             )
         else:
@@ -788,7 +1182,10 @@ class BronzeBalanceValorizadoBuilder:
                 name="balance.duplicados_llave",
                 severity="critical",
                 status="ok",
-                message="No existen duplicados por barra, tensión, clave, suministrador y cuarto de hora.",
+                message=(
+                    "No existen duplicados por barra, tensión, clave, suministrador "
+                    "y cuarto de hora."
+                ),
                 details={
                     "key": [
                         "nombre_barra_balance",
@@ -796,7 +1193,11 @@ class BronzeBalanceValorizadoBuilder:
                         "clave",
                         "nombre_corto",
                         "cuarto_hora",
-                    ]
+                    ],
+                    "nota": (
+                        "No se usa Fecha_Medicion como llave, porque puede repetirse "
+                        "en meses con retraso de reloj."
+                    ),
                 },
             )
 
@@ -814,7 +1215,7 @@ class BronzeBalanceValorizadoBuilder:
         )
 
         incomplete_vectors = vector_coverage.filter(
-            pl.col("cuartos_hora_distintos") != actual_quarters
+            pl.col("cuartos_hora_distintos") != expected_quarters
         )
 
         if incomplete_vectors.height > 0:
@@ -827,10 +1228,12 @@ class BronzeBalanceValorizadoBuilder:
                     "Se reportan para revisión."
                 ),
                 details={
-                    "expected_quarters_per_vector": actual_quarters,
+                    "expected_quarters_per_vector": expected_quarters,
+                    "actual_global_quarters": actual_quarters,
                     "incomplete_vectors": incomplete_vectors.height,
                     "total_vectors": vector_coverage.height,
                     "examples": incomplete_vectors.head(30).to_dicts(),
+                    "calendar": self.calendar_summary(),
                     "nota": (
                         "En bronze no se bloquea por este criterio, porque pueden existir "
                         "situaciones de vigencia, cambios comerciales o particularidades del insumo. "
@@ -846,23 +1249,28 @@ class BronzeBalanceValorizadoBuilder:
                 message="Todos los vectores regulados tienen cobertura completa de cuartos de hora.",
                 details={
                     "vectors": vector_coverage.height,
-                    "expected_quarters_per_vector": actual_quarters,
+                    "expected_quarters_per_vector": expected_quarters,
+                    "calendar": self.calendar_summary(),
                 },
             )
 
-        sign_summary = lf.select(
-            [
-                (pl.col("medida_3_raw") < 0).sum().alias("medida_3_menor_0"),
-                (pl.col("medida_3_raw") == 0).sum().alias("medida_3_igual_0"),
-                (pl.col("medida_3_raw") > 0).sum().alias("medida_3_mayor_0"),
-                (pl.col("valorizado_clp_raw") < 0).sum().alias("valorizado_menor_0"),
-                (pl.col("valorizado_clp_raw") == 0).sum().alias("valorizado_igual_0"),
-                (pl.col("valorizado_clp_raw") > 0).sum().alias("valorizado_mayor_0"),
-                (pl.col("cmg_retiro_clp_kwh_raw") < 0).sum().alias("cmg_retiro_menor_0"),
-                (pl.col("cmg_retiro_clp_kwh_raw") == 0).sum().alias("cmg_retiro_igual_0"),
-                (pl.col("cmg_retiro_clp_kwh_raw") > 0).sum().alias("cmg_retiro_mayor_0"),
-            ]
-        ).collect().to_dicts()[0]
+        sign_summary = (
+            lf.select(
+                [
+                    (pl.col("medida_3_raw") < 0).sum().alias("medida_3_menor_0"),
+                    (pl.col("medida_3_raw") == 0).sum().alias("medida_3_igual_0"),
+                    (pl.col("medida_3_raw") > 0).sum().alias("medida_3_mayor_0"),
+                    (pl.col("valorizado_clp_raw") < 0).sum().alias("valorizado_menor_0"),
+                    (pl.col("valorizado_clp_raw") == 0).sum().alias("valorizado_igual_0"),
+                    (pl.col("valorizado_clp_raw") > 0).sum().alias("valorizado_mayor_0"),
+                    (pl.col("cmg_retiro_clp_kwh_raw") < 0).sum().alias("cmg_retiro_menor_0"),
+                    (pl.col("cmg_retiro_clp_kwh_raw") == 0).sum().alias("cmg_retiro_igual_0"),
+                    (pl.col("cmg_retiro_clp_kwh_raw") > 0).sum().alias("cmg_retiro_mayor_0"),
+                ]
+            )
+            .collect()
+            .to_dicts()[0]
+        )
 
         self.add_check(
             name="balance.resumen_signos",
@@ -939,18 +1347,22 @@ class BronzeBalanceValorizadoBuilder:
                 details={"rows": 0, "criterio": "cmg_retiro_clp_kwh_raw < 0"},
             )
 
-        general_summary = lf.select(
-            [
-                pl.len().alias("rows"),
-                pl.col("fuente_balance").n_unique().alias("fuentes"),
-                pl.col("cuarto_hora").n_unique().alias("cuartos_hora"),
-                pl.col("clave").n_unique().alias("claves"),
-                pl.col("nombre_corto").n_unique().alias("nombres_cortos"),
-                pl.struct(["nombre_barra_balance", "tension_balance"])
-                .n_unique()
-                .alias("barras_tension"),
-            ]
-        ).collect().to_dicts()[0]
+        general_summary = (
+            lf.select(
+                [
+                    pl.len().alias("rows"),
+                    pl.col("fuente_balance").n_unique().alias("fuentes"),
+                    pl.col("cuarto_hora").n_unique().alias("cuartos_hora"),
+                    pl.col("clave").n_unique().alias("claves"),
+                    pl.col("nombre_corto").n_unique().alias("nombres_cortos"),
+                    pl.struct(["nombre_barra_balance", "tension_balance"])
+                    .n_unique()
+                    .alias("barras_tension"),
+                ]
+            )
+            .collect()
+            .to_dicts()[0]
+        )
 
         self.add_check(
             name="balance.resumen",
@@ -964,6 +1376,7 @@ class BronzeBalanceValorizadoBuilder:
                 "llave_temporal_principal": "cuarto_hora",
                 "campos_temporales_auditoria": ["fecha_medicion_raw", "fecha_medicion"],
                 **quarter_classification,
+                "calendar": self.calendar_summary(),
             },
         )
 
@@ -1000,7 +1413,8 @@ class BronzeBalanceValorizadoBuilder:
         output_rows = 0
         output_columns = 0
 
-        inputs_ok = self.validate_output_path(output_file)
+        inputs_ok = self.validate_calendar_configuration()
+        inputs_ok = self.validate_output_path(output_file) and inputs_ok
 
         for label, path in input_files:
             inputs_ok = self.validate_input_file(label, path) and inputs_ok
@@ -1081,6 +1495,7 @@ class BronzeBalanceValorizadoBuilder:
             "finished_at": finished_at.isoformat(timespec="seconds"),
             "root": str(self.root),
             "run_dir": str(run_dir),
+            "calendar": self.safe_calendar_summary(),
             "inputs": [
                 {
                     "label": label,
@@ -1115,23 +1530,63 @@ class BronzeBalanceValorizadoBuilder:
         }
 
         manifest_path = manifest_dir / f"bronze_balance_valorizado_{self.periodo}.json"
-        manifest_path.write_text(
-            json.dumps(report, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-
         log_path = logs_dir / f"bronze_balance_valorizado_{self.periodo}.log"
-        log_path.write_text(_build_log_text(report), encoding="utf-8")
 
         report["artifacts"] = {
             "manifest": str(manifest_path),
             "log": str(log_path),
         }
 
-        return report
+        report_json = _json_safe(report)
 
+        manifest_path.write_text(
+            json.dumps(report_json, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+        log_path.write_text(_build_log_text(report_json), encoding="utf-8")
+
+        return report_json
+
+
+
+def _json_safe(value: Any) -> Any:
+    """
+    Convierte objetos no serializables por JSON a tipos primitivos.
+
+    Polars puede devolver datetime/date en to_dicts(), especialmente cuando
+    los checks incluyen ejemplos de Fecha_Medicion. El manifest debe quedar
+    siempre serializable, estable y auditable.
+    """
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+
+    if isinstance(value, Path):
+        return str(value)
+
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+
+    if isinstance(value, set):
+        return sorted(_json_safe(item) for item in value)
+
+    try:
+        if hasattr(value, "item"):
+            return _json_safe(value.item())
+    except Exception:
+        pass
+
+    return str(value)
 
 def _build_log_text(report: dict[str, Any]) -> str:
+    calendar_details = report.get("calendar", {})
+
     lines = [
         f"Automatización: {report['automatizacion']}",
         f"Etapa: {report['etapa']}",
@@ -1141,6 +1596,17 @@ def _build_log_text(report: dict[str, Any]) -> str:
         f"Registros generados: {report['summary']['records']}",
         f"Errores críticos: {report['summary']['critical_errors']}",
         f"Advertencias: {report['summary']['warnings']}",
+        "",
+        "Calendario operacional:",
+        f"- tipo_mes: {calendar_details.get('tipo_mes')}",
+        f"- tipo_evento: {calendar_details.get('tipo_evento')}",
+        f"- zona_horaria: {calendar_details.get('zona_horaria')}",
+        f"- cuartos_base_sin_cambio_horario: {calendar_details.get('cuartos_base_sin_cambio_horario')}",
+        f"- ajuste_cuartos_hora: {calendar_details.get('ajuste_cuartos_hora')}",
+        f"- cuartos_hora_esperados: {calendar_details.get('cuartos_hora_esperados')}",
+        f"- permite_fecha_medicion_duplicada: {calendar_details.get('permite_fecha_medicion_duplicada')}",
+        f"- permite_hora_civil_duplicada: {calendar_details.get('permite_hora_civil_duplicada')}",
+        f"- permite_hora_civil_saltada: {calendar_details.get('permite_hora_civil_saltada')}",
         "",
         "Checks:",
     ]
@@ -1181,6 +1647,7 @@ def render_bronze_balance_report(report: dict[str, Any]) -> None:
     console = Console()
     summary = report["summary"]
     status = "OK" if summary["status"] == "ok" else "FAIL"
+    calendar_details = report.get("calendar", {})
 
     panel_text = (
         f"[bold]Período:[/bold] {report['periodo']}\n"
@@ -1188,7 +1655,11 @@ def render_bronze_balance_report(report: dict[str, Any]) -> None:
         f"[bold]Estado:[/bold] {status}\n"
         f"[bold]Registros generados:[/bold] {summary['records']}\n"
         f"[bold]Errores críticos:[/bold] {summary['critical_errors']}\n"
-        f"[bold]Advertencias:[/bold] {summary['warnings']}"
+        f"[bold]Advertencias:[/bold] {summary['warnings']}\n"
+        f"[bold]Tipo mes:[/bold] {calendar_details.get('tipo_mes')}\n"
+        f"[bold]Cuartos esperados:[/bold] {calendar_details.get('cuartos_hora_esperados')}\n"
+        f"[bold]Hora civil duplicada:[/bold] {calendar_details.get('permite_hora_civil_duplicada')}\n"
+        f"[bold]Hora civil saltada:[/bold] {calendar_details.get('permite_hora_civil_saltada')}"
     )
 
     console.print(Panel(panel_text, title="Bronze - Balance valorizado regulado"))

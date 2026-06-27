@@ -1,0 +1,181 @@
+# =============================================================================
+# Calendario operacional 2025
+# Proceso: Diferencias por Compra
+# Zona horaria operacional: America/Santiago
+# =============================================================================
+#
+# Propósito
+# ---------
+# Este archivo define eventos de cambio horario que afectan la cantidad mensual
+# de cuartos de hora y la validación de campos civiles de tiempo.
+#
+# Regla central del proceso
+# -------------------------
+# La llave temporal operacional del cálculo es:
+#
+#     periodo + cuarto_hora
+#
+# Los campos FECHA, HORA, MINUTO y Fecha_Medicion se conservan para auditoría,
+# pero no deben usarse como llave principal de cálculo, porque en Chile existen
+# meses con cambio horario:
+#
+# - retraso de reloj: una hora adicional, es decir +4 cuartos de hora;
+# - adelanto de reloj: una hora menos, es decir -4 cuartos de hora.
+#
+# Alcance territorial
+# -------------------
+# Configuración operacional para datos tratados bajo zona America/Santiago.
+# No modela zonas exceptuadas como Magallanes/Antártica, salvo que el proceso
+# mensual de entrada las incorpore explícitamente bajo la misma convención
+# operacional.
+#
+# Convención CMg PLABACOM observada
+# ---------------------------------
+# - En retraso de reloj, puede aparecer HORA = 25 para representar la hora
+#   adicional del día de cambio.
+# - En adelanto de reloj, la hora civil saltada no aparece en el archivo.
+# - Cuarto de Hora debe mantenerse correlativo.
+
+schema_version: 1
+anio: 2025
+zona_horaria: "America/Santiago"
+cuartos_por_hora: 4
+minutos_por_cuarto: 15
+
+politica_default:
+  tipo_mes: "normal"
+  ajuste_cuartos_hora: 0
+  permite_hora_25_cmg: false
+  permite_hora_civil_duplicada_balance: false
+  permite_hora_civil_saltada_balance: false
+  hora_cmg_minima_valida: 1
+  hora_cmg_maxima_valida: 24
+  minutos_validos:
+    - 0
+    - 15
+    - 30
+    - 45
+  intervalo_esperado_minutos: 15
+  llave_temporal_operacional: "cuarto_hora"
+  campos_temporales_auditoria:
+    - "FECHA"
+    - "HORA"
+    - "MINUTO"
+    - "Fecha_Medicion"
+
+eventos_cambio_hora:
+  - periodo: 202504
+    tipo_evento: "retraso_reloj"
+    descripcion: "Fin de horario de verano e inicio de horario de invierno."
+    fecha_evento_local: "2025-04-05"
+    fecha_cmg_evento: "20250405"
+    momento_transicion_local: "24:00"
+    zona_horaria: "America/Santiago"
+    offset_antes: "UTC-03:00"
+    offset_despues: "UTC-04:00"
+    ajuste_cuartos_hora: 4
+    clasificacion_mes: "mes_con_retraso_reloj_una_hora"
+
+    validacion_cmg:
+      permite_hora_25: true
+      hora_minima_valida: 1
+      hora_maxima_valida: 25
+      hora_adicional_valida: 25
+      minutos_validos:
+        - 0
+        - 15
+        - 30
+        - 45
+      intervalo_esperado_minutos: 15
+      cuarto_hora_debe_ser_correlativo: true
+      cuarto_hora_minimo_esperado: 1
+      primer_cuarto_hora_bloque_cambio: 481
+      ultimo_cuarto_hora_bloque_cambio: 484
+      observacion: >
+        En el retraso de reloj se agrega una hora operacional. En archivos CMg
+        con convención PLABACOM puede representarse como HORA = 25. La llave
+        válida de cálculo sigue siendo Cuarto de Hora.
+
+    validacion_balance:
+      permite_fecha_medicion_duplicada: true
+      permite_hora_civil_duplicada: true
+      cuarto_hora_debe_ser_correlativo: true
+      primer_cuarto_hora_bloque_cambio: 481
+      ultimo_cuarto_hora_bloque_cambio: 484
+      observacion: >
+        En balance valorizado puede repetirse la hora civil cercana al cambio.
+        Esa duplicación no debe considerarse duplicado operacional si Cuarto de
+        Hora es distinto y correlativo.
+
+  - periodo: 202509
+    tipo_evento: "adelanto_reloj"
+    descripcion: "Inicio de horario de verano."
+    fecha_evento_local: "2025-09-06"
+    fecha_cmg_evento: "20250907"
+    momento_transicion_local: "24:00"
+    zona_horaria: "America/Santiago"
+    offset_antes: "UTC-04:00"
+    offset_despues: "UTC-03:00"
+    ajuste_cuartos_hora: -4
+    clasificacion_mes: "mes_con_adelanto_reloj_una_hora"
+
+    validacion_cmg:
+      permite_hora_25: false
+      hora_minima_valida: 1
+      hora_maxima_valida: 24
+      hora_civil_omitida_esperada: 1
+      fecha_hora_omitida_esperada:
+        fecha_cmg: "20250907"
+        hora: 1
+        minutos:
+          - 0
+          - 15
+          - 30
+          - 45
+      minutos_validos:
+        - 0
+        - 15
+        - 30
+        - 45
+      intervalo_esperado_minutos: 15
+      cuarto_hora_debe_ser_correlativo: true
+      primer_cuarto_hora_despues_del_salto: 577
+      observacion: >
+        En el adelanto de reloj se omite una hora operacional. El archivo CMg
+        puede saltar directamente a la hora posterior. No debe exigirse una
+        grilla civil completa de 24 horas para ese día.
+
+    validacion_balance:
+      permite_fecha_medicion_duplicada: false
+      permite_hora_civil_saltada: true
+      fecha_hora_omitida_esperada:
+        fecha_medicion: "2025-09-07"
+        hora: 0
+        minutos:
+          - 0
+          - 15
+          - 30
+          - 45
+      cuarto_hora_debe_ser_correlativo: true
+      primer_cuarto_hora_despues_del_salto: 577
+      observacion: >
+        En balance valorizado puede faltar la hora civil saltada por el adelanto
+        de reloj. La validación debe basarse en Cuarto de Hora y no en una
+        secuencia civil completa.
+
+periodos:
+  202504:
+    tipo_mes: "mes_con_retraso_reloj_una_hora"
+    ajuste_cuartos_hora: 4
+    evento_ref: "202504_retraso_reloj"
+    permite_hora_25_cmg: true
+    permite_hora_civil_duplicada_balance: true
+    permite_hora_civil_saltada_balance: false
+
+  202509:
+    tipo_mes: "mes_con_adelanto_reloj_una_hora"
+    ajuste_cuartos_hora: -4
+    evento_ref: "202509_adelanto_reloj"
+    permite_hora_25_cmg: false
+    permite_hora_civil_duplicada_balance: false
+    permite_hora_civil_saltada_balance: true
