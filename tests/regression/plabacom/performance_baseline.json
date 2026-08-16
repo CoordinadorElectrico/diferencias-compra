@@ -1,0 +1,588 @@
+{
+  "blocking": false,
+  "captured_at": "2026-08-15T22:08:10-04:00",
+  "note": "Referencia informativa. Los tiempos dependen del equipo y no son una puerta de merge por sí solos.",
+  "periods": {
+    "202505": {
+      "bronze": {
+        "elapsed_seconds": 66.087,
+        "manifest": "runs/2025/202505/run_20260815_211006/manifest/bronze_period_builder_202505.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.185,
+            "name": "contract_mappings",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 9.117,
+            "name": "contratos_regulados",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 33.652,
+            "name": "factores_referenciacion",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 0.099,
+            "name": "mappings",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 0.022,
+            "name": "factores_perdida",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 4.321,
+            "name": "cmg",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 18.679,
+            "name": "balance_valorizado",
+            "status": "ok"
+          }
+        ]
+      },
+      "gold": {
+        "elapsed_seconds": 127.29,
+        "manifest": "runs/2025/202505/run_20260815_211143/manifest/gold_builder_202505.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.468,
+            "name": "gold_database",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 91.377,
+            "name": "gold_detalle_calculo",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 4.361,
+            "name": "gold_views",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 6.13,
+            "name": "gold_auditoria",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 24.727,
+            "name": "gold_exports",
+            "status": "ok"
+          }
+        ]
+      },
+      "reports": {
+        "elapsed_seconds": 38.599,
+        "manifest": "runs/2025/202505/run_20260815_211351/manifest/reports_builder_202505.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 36.575,
+            "name": "reports_excel",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 1.827,
+            "name": "reports_auditoria",
+            "status": "ok"
+          }
+        ]
+      },
+      "silver": {
+        "elapsed_seconds": 27.508,
+        "manifest": "runs/2025/202505/run_20260815_211114/manifest/silver_periodo_202505.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.124,
+            "name": "contratos_regulados_prorrata_mensual",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 2.256,
+            "name": "balance_regulado_mapeado",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 22.483,
+            "name": "base_compra_grupo",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 2.642,
+            "name": "cobertura_contratos_balance",
+            "status": "ok"
+          }
+        ]
+      }
+    },
+    "202509": {
+      "bronze": {
+        "elapsed_seconds": 62.949,
+        "manifest": "runs/2025/202509/run_20260815_211523/manifest/bronze_period_builder_202509.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.064,
+            "name": "contract_mappings",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 5.058,
+            "name": "contratos_regulados",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 37.237,
+            "name": "factores_referenciacion",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 0.066,
+            "name": "mappings",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 0.018,
+            "name": "factores_perdida",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 3.658,
+            "name": "cmg",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 16.847,
+            "name": "balance_valorizado",
+            "status": "ok"
+          }
+        ]
+      },
+      "gold": {
+        "elapsed_seconds": 113.067,
+        "manifest": "runs/2025/202509/run_20260815_211653/manifest/gold_builder_202509.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.475,
+            "name": "gold_database",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 76.056,
+            "name": "gold_detalle_calculo",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 4.078,
+            "name": "gold_views",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 8.582,
+            "name": "gold_auditoria",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 23.615,
+            "name": "gold_exports",
+            "status": "ok"
+          }
+        ]
+      },
+      "reports": {
+        "elapsed_seconds": 36.657,
+        "manifest": "runs/2025/202509/run_20260815_211847/manifest/reports_builder_202509.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 34.791,
+            "name": "reports_excel",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 1.712,
+            "name": "reports_auditoria",
+            "status": "ok"
+          }
+        ]
+      },
+      "silver": {
+        "elapsed_seconds": 24.293,
+        "manifest": "runs/2025/202509/run_20260815_211627/manifest/silver_periodo_202509.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.11,
+            "name": "contratos_regulados_prorrata_mensual",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 2.011,
+            "name": "balance_regulado_mapeado",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 19.814,
+            "name": "base_compra_grupo",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 2.357,
+            "name": "cobertura_contratos_balance",
+            "status": "ok"
+          }
+        ]
+      }
+    },
+    "202512": {
+      "bronze": {
+        "elapsed_seconds": 63.624,
+        "manifest": "runs/2025/202512/run_20260815_212015/manifest/bronze_period_builder_202512.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.059,
+            "name": "contract_mappings",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 5.006,
+            "name": "contratos_regulados",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 35.504,
+            "name": "factores_referenciacion",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 0.079,
+            "name": "mappings",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 0.016,
+            "name": "factores_perdida",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 3.689,
+            "name": "cmg",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 19.268,
+            "name": "balance_valorizado",
+            "status": "ok"
+          }
+        ]
+      },
+      "gold": {
+        "elapsed_seconds": 125.976,
+        "manifest": "runs/2025/202512/run_20260815_212147/manifest/gold_builder_202512.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.471,
+            "name": "gold_database",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 90.583,
+            "name": "gold_detalle_calculo",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 4.28,
+            "name": "gold_views",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 6.089,
+            "name": "gold_auditoria",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 24.338,
+            "name": "gold_exports",
+            "status": "ok"
+          }
+        ]
+      },
+      "reports": {
+        "elapsed_seconds": 38.067,
+        "manifest": "runs/2025/202512/run_20260815_212354/manifest/reports_builder_202512.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 36.043,
+            "name": "reports_excel",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 1.798,
+            "name": "reports_auditoria",
+            "status": "ok"
+          }
+        ]
+      },
+      "silver": {
+        "elapsed_seconds": 24.8,
+        "manifest": "runs/2025/202512/run_20260815_212121/manifest/silver_periodo_202512.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.11,
+            "name": "contratos_regulados_prorrata_mensual",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 2.078,
+            "name": "balance_regulado_mapeado",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 20.109,
+            "name": "base_compra_grupo",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 2.503,
+            "name": "cobertura_contratos_balance",
+            "status": "ok"
+          }
+        ]
+      }
+    },
+    "202604": {
+      "bronze": {
+        "elapsed_seconds": 148.108,
+        "manifest": "runs/2026/202604/run_20260815_212605/manifest/bronze_period_builder_202604.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.096,
+            "name": "contract_mappings",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 11.754,
+            "name": "contratos_regulados",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 87.524,
+            "name": "factores_referenciacion",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 0.167,
+            "name": "mappings",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 0.038,
+            "name": "factores_perdida",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 7.541,
+            "name": "cmg",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 40.986,
+            "name": "balance_valorizado",
+            "status": "ok"
+          }
+        ]
+      },
+      "gold": {
+        "elapsed_seconds": 317.315,
+        "manifest": "runs/2026/202604/run_20260815_212949/manifest/gold_builder_202604.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.595,
+            "name": "gold_database",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 263.156,
+            "name": "gold_detalle_calculo",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 6.435,
+            "name": "gold_views",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 11.431,
+            "name": "gold_auditoria",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 35.518,
+            "name": "gold_exports",
+            "status": "ok"
+          }
+        ]
+      },
+      "reports": {
+        "elapsed_seconds": 51.137,
+        "manifest": "runs/2026/202604/run_20260815_213507/manifest/reports_builder_202604.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 48.86,
+            "name": "reports_excel",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 2.1,
+            "name": "reports_auditoria",
+            "status": "ok"
+          }
+        ]
+      },
+      "silver": {
+        "elapsed_seconds": 69.088,
+        "manifest": "runs/2026/202604/run_20260815_212836/manifest/silver_periodo_202604.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.086,
+            "name": "contratos_regulados_prorrata_mensual",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 2.484,
+            "name": "balance_regulado_mapeado",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 60.444,
+            "name": "base_compra_grupo",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 6.072,
+            "name": "cobertura_contratos_balance",
+            "status": "ok"
+          }
+        ]
+      }
+    },
+    "202606": {
+      "bronze": {
+        "elapsed_seconds": 62.049,
+        "manifest": "runs/2026/202606/run_20260815_213650/manifest/bronze_period_builder_202606.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.127,
+            "name": "contract_mappings",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 4.701,
+            "name": "contratos_regulados",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 31.842,
+            "name": "factores_referenciacion",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 0.103,
+            "name": "mappings",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 0.032,
+            "name": "factores_perdida",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 3.775,
+            "name": "cmg",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 21.469,
+            "name": "balance_valorizado",
+            "status": "ok"
+          }
+        ]
+      },
+      "gold": {
+        "elapsed_seconds": 179.153,
+        "manifest": "runs/2026/202606/run_20260815_213855/manifest/gold_builder_202606.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.761,
+            "name": "gold_database",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 120.521,
+            "name": "gold_detalle_calculo",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 8.797,
+            "name": "gold_views",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 13.657,
+            "name": "gold_auditoria",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 35.198,
+            "name": "gold_exports",
+            "status": "ok"
+          }
+        ]
+      },
+      "reports": {
+        "elapsed_seconds": 50.272,
+        "manifest": "runs/2026/202606/run_20260815_214155/manifest/reports_builder_202606.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 48.087,
+            "name": "reports_excel",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 1.99,
+            "name": "reports_auditoria",
+            "status": "ok"
+          }
+        ]
+      },
+      "silver": {
+        "elapsed_seconds": 58.396,
+        "manifest": "runs/2026/202606/run_20260815_213754/manifest/silver_periodo_202606.json",
+        "sub_stages": [
+          {
+            "elapsed_seconds": 0.102,
+            "name": "contratos_regulados_prorrata_mensual",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 3.659,
+            "name": "balance_regulado_mapeado",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 49.771,
+            "name": "base_compra_grupo",
+            "status": "ok"
+          },
+          {
+            "elapsed_seconds": 4.848,
+            "name": "cobertura_contratos_balance",
+            "status": "ok"
+          }
+        ]
+      }
+    }
+  },
+  "schema_version": 1
+}
