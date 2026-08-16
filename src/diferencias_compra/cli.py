@@ -4,6 +4,11 @@ from pathlib import Path
 from typing import Optional
 
 import typer
+from rich.console import Console
+from rich.table import Table
+
+from diferencias_compra.execution.models import RegimeError
+from diferencias_compra.execution.resolver import resolve_regime
 
 from diferencias_compra.audit.checks_inputs import inspect_inputs, render_report
 from diferencias_compra.bronze.balance import (
@@ -117,6 +122,48 @@ def _raise_if_report_failed(report: dict) -> None:
 
     if status == "fail" or critical_errors > 0:
         raise typer.Exit(code=1)
+
+
+@app.command("resolver-regimen")
+def resolver_regimen(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202505.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+) -> None:
+    """Resuelve el régimen operacional aplicable sin ejecutar ningún cálculo."""
+    try:
+        resolved = resolve_regime(periodo=periodo, root=root)
+    except RegimeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--periodo") from exc
+
+    definition = resolved.definition
+    console = Console()
+    table = Table(title="Régimen operacional", show_header=False)
+    table.add_column("Campo", style="bold")
+    table.add_column("Valor")
+    table.add_row("Período", resolved.periodo)
+    table.add_row("Régimen", resolved.regime_id)
+    table.add_row("Fuente", resolved.source_family.value)
+    table.add_row("Resolución", f"{resolved.resolution_minutes} min")
+    table.add_row("Estado", resolved.status.value)
+    table.add_row("Ejecutable", "sí" if resolved.executable else "no")
+    table.add_row("Desde", definition.valid_from or "sin límite inferior")
+    table.add_row("Hasta", definition.valid_to or "sin límite superior")
+    console.print(table)
+
+    if not resolved.executable:
+        console.print(
+            "[yellow]El régimen está registrado para descubrimiento y todavía no está "
+            "habilitado para cálculo.[/yellow]"
+        )
 
 
 @app.command("inspeccionar-entradas")

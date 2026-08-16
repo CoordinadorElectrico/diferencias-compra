@@ -1,14 +1,11 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
-
-import click
 import pytest
+from typer.core import TyperCommand, TyperGroup, TyperOption
 from typer.main import get_command
 from typer.testing import CliRunner
 
 from diferencias_compra.cli import app
-
 
 runner = CliRunner()
 
@@ -150,30 +147,34 @@ MAIN_PERIOD_COMMANDS = (
 )
 
 
-def _root_command() -> click.Group:
+def _root_command() -> TyperGroup:
     command = get_command(app)
 
-    assert isinstance(command, click.Group)
+    assert isinstance(command, TyperGroup)
 
     return command
 
 
-def _command(name: str) -> click.Command:
+def _command(name: str) -> TyperCommand:
     root = _root_command()
 
     assert name in root.commands, (
         f"El comando CLI vigente {name!r} ya no está registrado."
     )
 
-    return root.commands[name]
+    command = root.commands[name]
+
+    assert isinstance(command, TyperCommand)
+
+    return command
 
 
-def _options(command_name: str) -> dict[str, click.Option]:
+def _options(command_name: str) -> dict[str, TyperOption]:
     command = _command(command_name)
-    result: dict[str, click.Option] = {}
+    result: dict[str, TyperOption] = {}
 
     for parameter in command.params:
-        if not isinstance(parameter, click.Option):
+        if not isinstance(parameter, TyperOption):
             continue
 
         for option_name in (
@@ -187,7 +188,7 @@ def _options(command_name: str) -> dict[str, click.Option]:
 
 def _assert_options_exist(
     command_name: str,
-    expected_options: Iterable[str],
+    expected_options: tuple[str, ...],
 ) -> None:
     available = _options(command_name)
 

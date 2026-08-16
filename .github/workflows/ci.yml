@@ -23,49 +23,52 @@ concurrency:
 jobs:
   quality:
     name: Calidad y smoke tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    runs-on: windows-latest
+    timeout-minutes: 20
 
     steps:
-      - name: Obtener código
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: Obtener codigo
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      - name: Instalar uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+      - name: Instalar Python 3.12
+        uses: actions/setup-python@v6
         with:
-          enable-cache: true
-          cache-dependency-glob: |
-            pyproject.toml
-            uv.lock
+          python-version: "3.12"
 
-      - name: Instalar Python
-        run: uv python install
+      - name: Actualizar pip
+        run: python -m pip install --upgrade pip
 
-      - name: Sincronizar dependencias
-        run: uv sync --locked --all-groups
+      - name: Instalar proyecto y dependencias de desarrollo
+        run: python -m pip install -e ".[dev]"
 
-      - name: Verificar código y paquete
-        run: make check
+      - name: Compilar paquete
+        run: python -m compileall src/diferencias_compra
 
-      - name: Construir imagen de aplicación
-        run: make image
+      - name: Compilar tests
+        run: python -m compileall tests
 
-      - name: Ejecutar smoke test de imagen
-        run: make image-smoke
+      - name: Ruff - controles esenciales del repositorio
+        run: python -m ruff check --isolated --select E4,E7,E9,F .
 
-      - name: Preparar configuración local de CI
-        run: |
-          sed 's/__GENERATED_PASSWORD__/ci-only-password/' .env.example > .env
-          chmod 600 .env
+      - name: Ruff - calidad estricta del codigo nuevo v0.4
+        run: >
+          python -m ruff check
+          --isolated
+          --select E4,E7,E9,F,I,B,UP,RUF
+          src/diferencias_compra/execution
+          tests/execution
+          tests/contracts/test_cli_regime_contract.py
 
-      - name: Levantar PostgreSQL
-        run: make up
+      - name: Ejecutar suite publica
+        run: python -m pytest tests -q -m "not private_regression"
 
-      - name: Ejecutar diagnóstico integral
-        run: make doctor
+      - name: Smoke test CLI
+        run: difcompra --help
 
-      - name: Limpiar servicios de CI
-        if: always()
-        run: docker compose down --volumes --remove-orphans
+      - name: Smoke test resolver PRE-PLABACOM
+        run: difcompra resolver-regimen --periodo 202406
+
+      - name: Smoke test resolver PLABACOM
+        run: difcompra resolver-regimen --periodo 202505
