@@ -8,7 +8,6 @@ from typer.testing import CliRunner
 
 from diferencias_compra.cli import app
 
-
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = CliRunner()
 COMMAND_NAME = "resolver-regimen"

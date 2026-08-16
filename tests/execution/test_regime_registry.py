@@ -4,9 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from diferencias_compra.execution.models import RegimeConfigurationError, RegimeNotFoundError
+from diferencias_compra.execution.models import (
+    RegimeConfigurationError,
+    RegimeNotFoundError,
+)
 from diferencias_compra.execution.registry import RegimeRegistry
-
 
 ROOT = Path(__file__).resolve().parents[2]
 

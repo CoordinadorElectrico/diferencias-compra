@@ -49,8 +49,17 @@ jobs:
       - name: Compilar tests
         run: python -m compileall tests
 
-      - name: Verificar calidad con Ruff
-        run: python -m ruff check .
+      - name: Ruff - controles esenciales del repositorio
+        run: python -m ruff check --isolated --select E4,E7,E9,F .
+
+      - name: Ruff - calidad estricta del codigo nuevo v0.4
+        run: >
+          python -m ruff check
+          --isolated
+          --select E4,E7,E9,F,I,B,UP,RUF
+          src/diferencias_compra/execution
+          tests/execution
+          tests/contracts/test_cli_regime_contract.py
 
       - name: Ejecutar suite publica
         run: python -m pytest tests -q -m "not private_regression"

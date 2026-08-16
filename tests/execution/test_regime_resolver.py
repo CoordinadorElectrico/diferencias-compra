@@ -4,9 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from diferencias_compra.execution.models import RegimeNotExecutableError, RegimeStatus, SourceFamily
+from diferencias_compra.execution.models import (
+    RegimeNotExecutableError,
+    RegimeStatus,
+    SourceFamily,
+)
 from diferencias_compra.execution.resolver import RegimeResolver
-
 
 ROOT = Path(__file__).resolve().parents[2]
 

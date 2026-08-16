@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -108,7 +109,7 @@ class RegimeRegistry:
                     "La cobertura continua exige un último régimen sin límite superior."
                 )
 
-        for previous, current in zip(ordered, ordered[1:], strict=False):
+        for previous, current in pairwise(ordered):
             if previous.upper_ordinal is None:
                 raise RegimeConfigurationError(
                     f"El régimen {previous.regime_id} tiene límite superior abierto y "
