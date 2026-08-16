@@ -60,6 +60,8 @@ jobs:
           src/diferencias_compra/execution
           tests/execution
           tests/contracts/test_cli_regime_contract.py
+          tests/contracts/test_cli_period_contract.py
+          tests/regression/plabacom/run_dispatcher_regression.py
 
       - name: Ejecutar suite publica
         run: python -m pytest tests -q -m "not private_regression"
@@ -72,3 +74,6 @@ jobs:
 
       - name: Smoke test resolver PLABACOM
         run: difcompra resolver-regimen --periodo 202505
+
+      - name: Smoke test construir periodo
+        run: difcompra construir-periodo --help
