@@ -7,6 +7,11 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from diferencias_compra.execution.dispatcher import (
+    PipelineDispatchError,
+    build_period,
+    render_period_build_report,
+)
 from diferencias_compra.execution.models import RegimeError
 from diferencias_compra.execution.resolver import resolve_regime
 
@@ -164,6 +169,62 @@ def resolver_regimen(
             "[yellow]El régimen está registrado para descubrimiento y todavía no está "
             "habilitado para cálculo.[/yellow]"
         )
+
+
+@app.command("construir-periodo")
+def construir_periodo(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202505.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe salidas existentes de todas las etapas del período.",
+    ),
+    hash_archivos: bool = typer.Option(
+        False,
+        "--hash-archivos",
+        help=(
+            "Calcula SHA-256 de inputs pesados cuando la etapa lo soporte. "
+            "Puede aumentar significativamente el tiempo de ejecución."
+        ),
+    ),
+    continuar_si_falla: bool = typer.Option(
+        False,
+        "--continuar-si-falla",
+        help=(
+            "Continúa con capas posteriores aunque una capa anterior falle. "
+            "Por defecto se detiene ante el primer fallo."
+        ),
+    ),
+) -> None:
+    """Construye integralmente un período mediante su régimen ejecutable."""
+    try:
+        report = build_period(
+            periodo=periodo,
+            root=root,
+            overwrite=overwrite,
+            compute_hash=hash_archivos,
+            fail_fast=not continuar_si_falla,
+            verbose=True,
+        )
+    except RegimeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--periodo") from exc
+    except PipelineDispatchError as exc:
+        raise typer.ClickException(str(exc)) from exc
+
+    render_period_build_report(report)
+
+    if report["summary"]["status"] == "fail":
+        raise typer.Exit(code=1)
 
 
 @app.command("inspeccionar-entradas")
