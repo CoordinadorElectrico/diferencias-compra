@@ -22,6 +22,9 @@ from diferencias_compra.silver.builder import build_silver_periodo
 
 PLABACOM_REGIME_ID = "plabacom_15m_v1"
 CURRENT_PIPELINE_ID = "current_plabacom_v1"
+CURRENT_ADAPTER_ID = "plabacom_native_v1"
+CURRENT_METHODOLOGY_ID = "diferencias_compra_current_v1"
+CURRENT_BASELINE_REFERENCE = "plabacom-v0.3.1"
 CURRENT_STAGE_ORDER = (
     "inputs",
     "bronze",
@@ -276,6 +279,9 @@ class CurrentPlabacomPipeline:
         return {
             "periodo": request.periodo,
             "pipeline_id": CURRENT_PIPELINE_ID,
+            "adapter_id": CURRENT_ADAPTER_ID,
+            "methodology_id": CURRENT_METHODOLOGY_ID,
+            "baseline_reference": CURRENT_BASELINE_REFERENCE,
             "regime": {
                 "regime_id": resolved.regime_id,
                 "source_family": resolved.source_family.value,
@@ -309,11 +315,20 @@ def render_current_pipeline_report(report: Report) -> None:
             else "[red]FAIL[/red]"
         )
         regime = report.get("regime", {})
+        provenance = report.get("execution_provenance", {})
+        git = provenance.get("git", {}) if isinstance(provenance, dict) else {}
+        commit = str(git.get("commit") or "no disponible")
+        dirty = git.get("dirty")
+        dirty_text = "sí" if dirty is True else "no" if dirty is False else "desconocido"
         panel_text = (
             f"[bold]Período:[/bold] {report.get('periodo')}\n"
             f"[bold]Pipeline:[/bold] {report.get('pipeline_id')}\n"
+            f"[bold]Adapter:[/bold] {report.get('adapter_id')}\n"
+            f"[bold]Metodología:[/bold] {report.get('methodology_id')}\n"
             f"[bold]Régimen:[/bold] {regime.get('regime_id')}\n"
             f"[bold]Resolución:[/bold] {regime.get('resolution_minutes')} min\n"
+            f"[bold]Commit:[/bold] {commit[:12]}\n"
+            f"[bold]Working tree dirty:[/bold] {dirty_text}\n"
             f"[bold]Estado:[/bold] {status}\n"
             f"[bold]Etapas OK:[/bold] {summary.get('successful_stages')}\n"
             f"[bold]Etapas fallidas:[/bold] {summary.get('failed_stages')}\n"

@@ -11,8 +11,14 @@ from diferencias_compra.execution.current import (
     Report,
     render_current_pipeline_report,
 )
+from diferencias_compra.execution.metadata import (
+    capture_execution_start,
+    finalize_execution_provenance,
+    persist_execution_provenance,
+)
 from diferencias_compra.execution.models import ResolvedRegime
 from diferencias_compra.execution.resolver import RegimeResolver
+from diferencias_compra.review.package import attach_execution_provenance_to_package
 
 
 class PipelineDispatchError(RuntimeError):
@@ -42,8 +48,11 @@ class PipelineDispatcher:
         self,
         resolver: RegimeExecutionResolver,
         pipelines: Mapping[str, PeriodPipeline] | None = None,
+        *,
+        audit_enabled: bool = True,
     ) -> None:
         self.resolver = resolver
+        self.audit_enabled = audit_enabled
         configured = (
             {
                 PLABACOM_REGIME_ID: CurrentPlabacomPipeline(),
@@ -67,7 +76,46 @@ class PipelineDispatcher:
                 f"{resolved.regime_id!r}."
             )
 
-        return pipeline.run(request, resolved)
+        if not self.audit_enabled:
+            return pipeline.run(request, resolved)
+
+        audit_start = capture_execution_start(
+            periodo=request.periodo,
+            root=request.root,
+            resolved=resolved,
+        )
+        report = pipeline.run(request, resolved)
+        provenance = finalize_execution_provenance(
+            started=audit_start,
+            report=report,
+            hashes_requested=request.compute_hash,
+        )
+        provenance_path = persist_execution_provenance(audit_start, provenance)
+        report["execution_provenance"] = provenance
+        report["execution_provenance_path"] = str(provenance_path)
+
+        stage_reports = report.get("stage_reports", {})
+        package_report = (
+            stage_reports.get("review_package")
+            if isinstance(stage_reports, dict)
+            else None
+        )
+        if isinstance(package_report, dict):
+            package_summary = package_report.get("summary", {})
+            if isinstance(package_summary, dict) and package_summary.get("status") == "ok":
+                try:
+                    attach_execution_provenance_to_package(
+                        package_report,
+                        provenance,
+                        root=audit_start.root,
+                    )
+                except (FileNotFoundError, OSError, TypeError, ValueError) as exc:
+                    raise PipelineDispatchError(
+                        "El pipeline terminó, pero no fue posible incorporar su "
+                        "provenance auditable al paquete de revisión."
+                    ) from exc
+
+        return report
 
 
 def build_period(
