@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+
+  push:
+    branches:
+      - main
+      - dev
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Calidad y smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            pyproject.toml
+            uv.lock
+
+      - name: Instalar Python
+        run: uv python install
+
+      - name: Sincronizar dependencias
+        run: uv sync --locked --all-groups
+
+      - name: Verificar código y paquete
+        run: make check
+
+      - name: Construir imagen de aplicación
+        run: make image
+
+      - name: Ejecutar smoke test de imagen
+        run: make image-smoke
+
+      - name: Preparar configuración local de CI
+        run: |
+          sed 's/__GENERATED_PASSWORD__/ci-only-password/' .env.example > .env
+          chmod 600 .env
+
+      - name: Levantar PostgreSQL
+        run: make up
+
+      - name: Ejecutar diagnóstico integral
+        run: make doctor
+
+      - name: Limpiar servicios de CI
+        if: always()
+        run: docker compose down --volumes --remove-orphans

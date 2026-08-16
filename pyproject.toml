@@ -44,3 +44,8 @@ target-version = "py312"
 python_version = "3.12"
 strict = true
 warn_unused_configs = true
+
+[tool.pytest.ini_options]
+markers = [
+    "private_regression: regresión productiva PLABACOM que requiere outputs y datos corporativos locales",
+]

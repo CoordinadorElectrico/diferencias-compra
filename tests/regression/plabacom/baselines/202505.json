@@ -1,0 +1,3726 @@
+{
+  "baseline_schema_version": 1,
+  "bronze": {
+    "balance_valorizado_regulado_15min": {
+      "metrics": {
+        "distinct_counts": {
+          "clave": 1419,
+          "cuarto_hora": 2976,
+          "nombre_barra_balance": 374
+        },
+        "row_count": 4222944
+      },
+      "path": "data/bronze/monthly/2025/202505/balance_valorizado_regulado_15min.parquet",
+      "schema": [
+        {
+          "name": "periodo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "anio",
+          "nullable": true,
+          "type": "int32"
+        },
+        {
+          "name": "mes",
+          "nullable": true,
+          "type": "int8"
+        },
+        {
+          "name": "fuente_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "cuarto_hora",
+          "nullable": true,
+          "type": "int32"
+        },
+        {
+          "name": "fecha_medicion_raw",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fecha_medicion",
+          "nullable": true,
+          "type": "timestamp[us]"
+        },
+        {
+          "name": "nombre_barra_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "tension_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "clave",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "descripcion",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "nombre_corto",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "tipo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "medida_3_raw",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "cmg_retiro_clp_kwh_raw",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "valorizado_clp_raw",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fila_origen",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        }
+      ],
+      "size_bytes": 26292706
+    },
+    "cmg_15min": {
+      "metrics": {
+        "distinct_counts": {
+          "cuarto_hora": 2976,
+          "nombre_barra_balance": 861,
+          "nombre_barra_cmg": 1404
+        },
+        "row_count": 4178304
+      },
+      "path": "data/bronze/monthly/2025/202505/cmg_15min.parquet",
+      "schema": [
+        {
+          "name": "periodo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "anio",
+          "nullable": true,
+          "type": "int32"
+        },
+        {
+          "name": "mes",
+          "nullable": true,
+          "type": "int8"
+        },
+        {
+          "name": "cuarto_hora",
+          "nullable": true,
+          "type": "int32"
+        },
+        {
+          "name": "fecha_raw",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fecha_medicion",
+          "nullable": true,
+          "type": "date32[day]"
+        },
+        {
+          "name": "hora",
+          "nullable": true,
+          "type": "int8"
+        },
+        {
+          "name": "minuto",
+          "nullable": true,
+          "type": "int8"
+        },
+        {
+          "name": "nombre_barra_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "tension_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "nombre_barra_cmg",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "cmg_clp_kwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fila_origen",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        }
+      ],
+      "size_bytes": 25154390
+    },
+    "factores_perdida_energia": {
+      "metrics": {
+        "distinct_counts": {
+          "sistema": 6
+        },
+        "row_count": 6
+      },
+      "path": "data/bronze/monthly/2025/202505/factores_perdida_energia.parquet",
+      "schema": [
+        {
+          "name": "periodo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "anio",
+          "nullable": true,
+          "type": "int32"
+        },
+        {
+          "name": "mes",
+          "nullable": true,
+          "type": "int8"
+        },
+        {
+          "name": "sistema",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "factor_perdida_energia",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fila_origen",
+          "nullable": true,
+          "type": "int32"
+        },
+        {
+          "name": "run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        }
+      ],
+      "size_bytes": 3986
+    }
+  },
+  "calendar": {
+    "ajuste_cuartos_hora": 0,
+    "cuartos_base_sin_cambio_horario": 2976,
+    "cuartos_hora_esperados": 2976,
+    "llave_temporal_operacional": "cuarto_hora",
+    "tipo_evento": null,
+    "tipo_mes": "normal",
+    "zona_horaria": "America/Santiago"
+  },
+  "gold": {
+    "objects": {
+      "audit.audit_cuadres_gold": {
+        "metrics": {
+          "row_count": 56
+        },
+        "schema": [
+          {
+            "name": "run_id",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "INTEGER"
+          },
+          {
+            "name": "etapa",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "check_name",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "category",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "severity",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "status",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "message",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "metric_name",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "expected_value",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "actual_value",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "difference_value",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "tolerance_value",
+            "nullable": true,
+            "ordinal_position": 15,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "unit",
+            "nullable": true,
+            "ordinal_position": 16,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "details_json",
+            "nullable": true,
+            "ordinal_position": 17,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "created_at",
+            "nullable": true,
+            "ordinal_position": 18,
+            "type": "TIMESTAMP"
+          }
+        ]
+      },
+      "audit.audit_resumen_gold": {
+        "metrics": {
+          "row_count": 1
+        },
+        "schema": [
+          {
+            "name": "run_id",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "INTEGER"
+          },
+          {
+            "name": "etapa",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "status",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "critical_errors",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "INTEGER"
+          },
+          {
+            "name": "warnings",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "INTEGER"
+          },
+          {
+            "name": "ok_checks",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "INTEGER"
+          },
+          {
+            "name": "total_checks",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "INTEGER"
+          },
+          {
+            "name": "database_path",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "created_at",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "TIMESTAMP"
+          }
+        ]
+      },
+      "gold.fact_base_compra_valorizada_15min": {
+        "metrics": {
+          "distinct_counts": {
+            "clave": 1419,
+            "cuarto_hora": 2976,
+            "nombre_barra_cmg": 40,
+            "nombre_corto_balance": 93,
+            "nudo_nacional": 40,
+            "punto_retiro_armo": 378,
+            "sistema": 6
+          },
+          "row_count": 16427520,
+          "sums": {
+            "energia_compra_nudo_kwh": 2655412338.889135,
+            "energia_retiro_kwh": 10885909878.683317,
+            "energia_retiro_ref_kwh": 2581610113.8760023,
+            "valor_compra_nudo_clp": 151937845487.06088,
+            "valor_retiro_clp": 653999051720.1316,
+            "valor_retiro_ref_clp": 153698089466.67007
+          }
+        },
+        "schema": [
+          {
+            "name": "gold_base_id",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "BIGINT"
+          },
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "INTEGER"
+          },
+          {
+            "name": "fuente_balance",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "cuarto_hora",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "INTEGER"
+          },
+          {
+            "name": "fecha_medicion_raw",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "fecha_medicion",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "TIMESTAMP"
+          },
+          {
+            "name": "nombre_barra_retiro",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "tension_retiro",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "punto_retiro_armo",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "sistema",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nudo_nacional",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nombre_barra_compra",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "tension_compra",
+            "nullable": true,
+            "ordinal_position": 15,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "nombre_barra_cmg",
+            "nullable": true,
+            "ordinal_position": 16,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "clave",
+            "nullable": true,
+            "ordinal_position": 17,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "descripcion",
+            "nullable": true,
+            "ordinal_position": 18,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nombre_corto_balance",
+            "nullable": true,
+            "ordinal_position": 19,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "tipo_balance",
+            "nullable": true,
+            "ordinal_position": 20,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "medida_3_raw",
+            "nullable": true,
+            "ordinal_position": 21,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valorizado_clp_raw",
+            "nullable": true,
+            "ordinal_position": 22,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "cmg_retiro_clp_kwh_raw",
+            "nullable": true,
+            "ordinal_position": 23,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "cmg_compra_clp_kwh",
+            "nullable": true,
+            "ordinal_position": 24,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_retiro_kwh",
+            "nullable": true,
+            "ordinal_position": 25,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_clp",
+            "nullable": true,
+            "ordinal_position": 26,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "factor_referenciacion",
+            "nullable": true,
+            "ordinal_position": 27,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_retiro_ref_kwh",
+            "nullable": true,
+            "ordinal_position": 28,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_ref_clp",
+            "nullable": true,
+            "ordinal_position": 29,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "factor_perdida_energia",
+            "nullable": true,
+            "ordinal_position": 30,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_nudo_kwh",
+            "nullable": true,
+            "ordinal_position": 31,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_nudo_clp",
+            "nullable": true,
+            "ordinal_position": 32,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "archivo_origen",
+            "nullable": true,
+            "ordinal_position": 33,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "fila_origen",
+            "nullable": true,
+            "ordinal_position": 34,
+            "type": "BIGINT"
+          },
+          {
+            "name": "bronze_run_id",
+            "nullable": true,
+            "ordinal_position": 35,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "bronze_loaded_at",
+            "nullable": true,
+            "ordinal_position": 36,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "silver_run_id",
+            "nullable": true,
+            "ordinal_position": 37,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "silver_loaded_at",
+            "nullable": true,
+            "ordinal_position": 38,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "gold_run_id",
+            "nullable": true,
+            "ordinal_position": 39,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "gold_loaded_at",
+            "nullable": true,
+            "ordinal_position": 40,
+            "type": "TIMESTAMP"
+          }
+        ]
+      },
+      "gold.vw_detalle_contrato_15min": {
+        "metrics": {
+          "distinct_counts": {
+            "clave": 1419,
+            "codigo_cne": 1719,
+            "codigo_coordinado_suministrador": 30,
+            "cuarto_hora": 2976,
+            "distribuidora": 31,
+            "grupo_balance": 93,
+            "nombre_barra_cmg": 40,
+            "nombre_corto_balance": 93,
+            "nombre_corto_suministrador": 30,
+            "nudo_nacional": 40,
+            "punto_retiro_armo": 378,
+            "sistema": 6
+          },
+          "sums": {
+            "diferencia_compra_clp": 1760243979.6100416,
+            "energia_compra_contrato_kwh": 2655412338.889129,
+            "energia_compra_nudo_kwh": 102928985898.43356,
+            "energia_mensual_mwh": 1739976793171.746,
+            "energia_retiro_contrato_kwh": 2581610113.8760705,
+            "energia_retiro_kwh": 427438115717.4721,
+            "energia_retiro_ref_kwh": 100072118955.72678,
+            "valor_compra_contrato_clp": 151937845487.05533,
+            "valor_compra_nudo_clp": 5953706547345.519,
+            "valor_retiro_clp": 25908531615247.156,
+            "valor_retiro_contrato_clp": 153698089466.6662,
+            "valor_retiro_ref_clp": 6024114902352.161
+          }
+        },
+        "schema": [
+          {
+            "name": "gold_base_id",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "BIGINT"
+          },
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "INTEGER"
+          },
+          {
+            "name": "fuente_balance",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "cuarto_hora",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "INTEGER"
+          },
+          {
+            "name": "fecha_medicion_raw",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "fecha_medicion",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "TIMESTAMP"
+          },
+          {
+            "name": "nombre_corto_balance",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "grupo_balance",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "distribuidora",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "licitacion",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "adjudicataria",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "suministrador_actual_raw",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "codigo_coordinado_suministrador",
+            "nullable": true,
+            "ordinal_position": 15,
+            "type": "BIGINT"
+          },
+          {
+            "name": "razon_social_suministrador",
+            "nullable": true,
+            "ordinal_position": 16,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "rut_suministrador",
+            "nullable": true,
+            "ordinal_position": 17,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nombre_corto_suministrador",
+            "nullable": true,
+            "ordinal_position": 18,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "tipo_bloque",
+            "nullable": true,
+            "ordinal_position": 19,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "bloque",
+            "nullable": true,
+            "ordinal_position": 20,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "bloque2",
+            "nullable": true,
+            "ordinal_position": 21,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "codigo_cne",
+            "nullable": true,
+            "ordinal_position": 22,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "vigencia_inicio",
+            "nullable": true,
+            "ordinal_position": 23,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "vigencia_fin",
+            "nullable": true,
+            "ordinal_position": 24,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "energia_mensual_mwh",
+            "nullable": true,
+            "ordinal_position": 25,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_total_grupo_balance_mwh",
+            "nullable": true,
+            "ordinal_position": 26,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "prorrata_grupo_balance",
+            "nullable": true,
+            "ordinal_position": 27,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "nombre_barra_retiro",
+            "nullable": true,
+            "ordinal_position": 28,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "tension_retiro",
+            "nullable": true,
+            "ordinal_position": 29,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "punto_retiro_armo",
+            "nullable": true,
+            "ordinal_position": 30,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "sistema",
+            "nullable": true,
+            "ordinal_position": 31,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nudo_nacional",
+            "nullable": true,
+            "ordinal_position": 32,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nombre_barra_compra",
+            "nullable": true,
+            "ordinal_position": 33,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "tension_compra",
+            "nullable": true,
+            "ordinal_position": 34,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "nombre_barra_cmg",
+            "nullable": true,
+            "ordinal_position": 35,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "clave",
+            "nullable": true,
+            "ordinal_position": 36,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "descripcion",
+            "nullable": true,
+            "ordinal_position": 37,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "tipo_balance",
+            "nullable": true,
+            "ordinal_position": 38,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "medida_3_raw",
+            "nullable": true,
+            "ordinal_position": 39,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valorizado_clp_raw",
+            "nullable": true,
+            "ordinal_position": 40,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "cmg_retiro_clp_kwh_raw",
+            "nullable": true,
+            "ordinal_position": 41,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "cmg_compra_clp_kwh",
+            "nullable": true,
+            "ordinal_position": 42,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_retiro_kwh",
+            "nullable": true,
+            "ordinal_position": 43,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_clp",
+            "nullable": true,
+            "ordinal_position": 44,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "factor_referenciacion",
+            "nullable": true,
+            "ordinal_position": 45,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_retiro_ref_kwh",
+            "nullable": true,
+            "ordinal_position": 46,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_ref_clp",
+            "nullable": true,
+            "ordinal_position": 47,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "factor_perdida_energia",
+            "nullable": true,
+            "ordinal_position": 48,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_nudo_kwh",
+            "nullable": true,
+            "ordinal_position": 49,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_nudo_clp",
+            "nullable": true,
+            "ordinal_position": 50,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_retiro_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 51,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 52,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 53,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 54,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "diferencia_compra_clp",
+            "nullable": true,
+            "ordinal_position": 55,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "archivo_origen",
+            "nullable": true,
+            "ordinal_position": 56,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "fila_origen",
+            "nullable": true,
+            "ordinal_position": 57,
+            "type": "BIGINT"
+          },
+          {
+            "name": "bronze_run_id",
+            "nullable": true,
+            "ordinal_position": 58,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "bronze_loaded_at",
+            "nullable": true,
+            "ordinal_position": 59,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "silver_run_id",
+            "nullable": true,
+            "ordinal_position": 60,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "silver_loaded_at",
+            "nullable": true,
+            "ordinal_position": 61,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "gold_run_id",
+            "nullable": true,
+            "ordinal_position": 62,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "gold_loaded_at",
+            "nullable": true,
+            "ordinal_position": 63,
+            "type": "TIMESTAMP"
+          }
+        ]
+      },
+      "gold.vw_resultado_por_barra_compra": {
+        "metrics": {
+          "distinct_counts": {
+            "nombre_barra_cmg": 40,
+            "nudo_nacional": 40,
+            "sistema": 6
+          },
+          "row_count": 44,
+          "sums": {
+            "diferencia_compra_clp": 1760243979.6100116,
+            "energia_compra_contrato_kwh": 2655412338.889168,
+            "energia_retiro_contrato_kwh": 2581610113.8760076,
+            "valor_compra_contrato_clp": 151937845487.06128,
+            "valor_retiro_contrato_clp": 153698089466.6713
+          }
+        },
+        "schema": [
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "sistema",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nudo_nacional",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nombre_barra_compra",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "tension_compra",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "nombre_barra_cmg",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "grupos_balance",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "BIGINT"
+          },
+          {
+            "name": "contratos_codigo_cne",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "BIGINT"
+          },
+          {
+            "name": "suministradores",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "BIGINT"
+          },
+          {
+            "name": "distribuidoras",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "BIGINT"
+          },
+          {
+            "name": "base_registros_aplicados",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "claves_balance_aplicadas",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "puntos_retiro_armo_aplicados",
+            "nullable": true,
+            "ordinal_position": 15,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "barras_retiro_aplicadas",
+            "nullable": true,
+            "ordinal_position": 16,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "energia_retiro_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 17,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 18,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 19,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 20,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "diferencia_compra_clp",
+            "nullable": true,
+            "ordinal_position": 21,
+            "type": "DOUBLE"
+          }
+        ]
+      },
+      "gold.vw_resultado_por_barra_retiro": {
+        "metrics": {
+          "distinct_counts": {
+            "punto_retiro_armo": 378,
+            "sistema": 6
+          },
+          "row_count": 385,
+          "sums": {
+            "diferencia_compra_clp": 1760243979.6100044,
+            "energia_compra_contrato_kwh": 2655412338.8891687,
+            "energia_retiro_contrato_kwh": 2581610113.876007,
+            "valor_compra_contrato_clp": 151937845487.06128,
+            "valor_retiro_contrato_clp": 153698089466.67126
+          }
+        },
+        "schema": [
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "sistema",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nombre_barra_retiro",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "tension_retiro",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "punto_retiro_armo",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "grupos_balance",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "BIGINT"
+          },
+          {
+            "name": "contratos_codigo_cne",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "BIGINT"
+          },
+          {
+            "name": "suministradores",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "BIGINT"
+          },
+          {
+            "name": "distribuidoras",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "BIGINT"
+          },
+          {
+            "name": "base_registros_aplicados",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "claves_balance_aplicadas",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "nudos_nacionales_aplicados",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "barras_cmg_aplicadas",
+            "nullable": true,
+            "ordinal_position": 15,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "energia_retiro_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 16,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 17,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 18,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 19,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "diferencia_compra_clp",
+            "nullable": true,
+            "ordinal_position": 20,
+            "type": "DOUBLE"
+          }
+        ]
+      },
+      "gold.vw_resultado_por_contrato": {
+        "metrics": {
+          "distinct_counts": {
+            "codigo_cne": 1719,
+            "codigo_coordinado_suministrador": 30,
+            "distribuidora": 31,
+            "grupo_balance": 93,
+            "nombre_corto_balance": 93,
+            "nombre_corto_suministrador": 30
+          },
+          "row_count": 3530,
+          "sums": {
+            "diferencia_compra_clp": 1760243979.6099932,
+            "energia_compra_contrato_kwh": 2655412338.8891554,
+            "energia_mensual_mwh": 2636433.019246852,
+            "energia_retiro_contrato_kwh": 2581610113.8760066,
+            "valor_compra_contrato_clp": 151937845487.06113,
+            "valor_retiro_contrato_clp": 153698089466.67072
+          }
+        },
+        "schema": [
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "nombre_corto_balance",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "grupo_balance",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "distribuidora",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "licitacion",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "adjudicataria",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "suministrador_actual_raw",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "codigo_coordinado_suministrador",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "razon_social_suministrador",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "rut_suministrador",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nombre_corto_suministrador",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "tipo_bloque",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "bloque",
+            "nullable": true,
+            "ordinal_position": 15,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "bloque2",
+            "nullable": true,
+            "ordinal_position": 16,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "codigo_cne",
+            "nullable": true,
+            "ordinal_position": 17,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "vigencia_inicio",
+            "nullable": true,
+            "ordinal_position": 18,
+            "type": "DATE"
+          },
+          {
+            "name": "vigencia_fin",
+            "nullable": true,
+            "ordinal_position": 19,
+            "type": "DATE"
+          },
+          {
+            "name": "energia_mensual_mwh",
+            "nullable": true,
+            "ordinal_position": 20,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_total_grupo_balance_mwh",
+            "nullable": true,
+            "ordinal_position": 21,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "prorrata_grupo_balance",
+            "nullable": true,
+            "ordinal_position": 22,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "base_registros",
+            "nullable": true,
+            "ordinal_position": 23,
+            "type": "BIGINT"
+          },
+          {
+            "name": "claves_balance",
+            "nullable": true,
+            "ordinal_position": 24,
+            "type": "BIGINT"
+          },
+          {
+            "name": "puntos_retiro_armo",
+            "nullable": true,
+            "ordinal_position": 25,
+            "type": "BIGINT"
+          },
+          {
+            "name": "sistemas",
+            "nullable": true,
+            "ordinal_position": 26,
+            "type": "BIGINT"
+          },
+          {
+            "name": "nudos_nacionales",
+            "nullable": true,
+            "ordinal_position": 27,
+            "type": "BIGINT"
+          },
+          {
+            "name": "barras_cmg",
+            "nullable": true,
+            "ordinal_position": 28,
+            "type": "BIGINT"
+          },
+          {
+            "name": "energia_retiro_grupo_kwh",
+            "nullable": true,
+            "ordinal_position": 29,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_grupo_clp",
+            "nullable": true,
+            "ordinal_position": 30,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_grupo_kwh",
+            "nullable": true,
+            "ordinal_position": 31,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_grupo_clp",
+            "nullable": true,
+            "ordinal_position": 32,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_retiro_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 33,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 34,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 35,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 36,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "diferencia_compra_clp",
+            "nullable": true,
+            "ordinal_position": 37,
+            "type": "DOUBLE"
+          }
+        ]
+      },
+      "gold.vw_resultado_por_distribuidora": {
+        "metrics": {
+          "distinct_counts": {
+            "distribuidora": 31
+          },
+          "row_count": 31,
+          "sums": {
+            "diferencia_compra_clp": 1760243979.6099954,
+            "energia_compra_contrato_kwh": 2655412338.8891683,
+            "energia_mensual_mwh": 2636433.01924685,
+            "energia_retiro_contrato_kwh": 2581610113.876009,
+            "valor_compra_contrato_clp": 151937845487.0614,
+            "valor_retiro_contrato_clp": 153698089466.67136
+          }
+        },
+        "schema": [
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "distribuidora",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "registros_contrato",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "BIGINT"
+          },
+          {
+            "name": "contratos_codigo_cne",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "BIGINT"
+          },
+          {
+            "name": "suministradores",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "BIGINT"
+          },
+          {
+            "name": "grupos_balance",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "BIGINT"
+          },
+          {
+            "name": "energia_mensual_mwh",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_retiro_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "diferencia_compra_clp",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "DOUBLE"
+          }
+        ]
+      },
+      "gold.vw_resultado_por_grupo_balance": {
+        "metrics": {
+          "distinct_counts": {
+            "grupo_balance": 93,
+            "nombre_corto_balance": 93
+          },
+          "row_count": 93,
+          "sums": {
+            "diferencia_compra_clp": 1760243979.6098506,
+            "energia_compra_contrato_kwh": 2655412338.889166,
+            "energia_mensual_mwh": 2636433.01924685,
+            "energia_retiro_contrato_kwh": 2581610113.876007,
+            "valor_compra_contrato_clp": 151937845487.0614,
+            "valor_retiro_contrato_clp": 153698089466.6712
+          }
+        },
+        "schema": [
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "nombre_corto_balance",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "grupo_balance",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "registros_contrato",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "BIGINT"
+          },
+          {
+            "name": "contratos_codigo_cne",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "BIGINT"
+          },
+          {
+            "name": "suministradores",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "BIGINT"
+          },
+          {
+            "name": "distribuidoras",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "BIGINT"
+          },
+          {
+            "name": "base_registros",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "BIGINT"
+          },
+          {
+            "name": "claves_balance",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "BIGINT"
+          },
+          {
+            "name": "puntos_retiro_armo",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "BIGINT"
+          },
+          {
+            "name": "sistemas",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "BIGINT"
+          },
+          {
+            "name": "nudos_nacionales",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "BIGINT"
+          },
+          {
+            "name": "barras_cmg",
+            "nullable": true,
+            "ordinal_position": 15,
+            "type": "BIGINT"
+          },
+          {
+            "name": "energia_mensual_mwh",
+            "nullable": true,
+            "ordinal_position": 16,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_retiro_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 17,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 18,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 19,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 20,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "diferencia_compra_clp",
+            "nullable": true,
+            "ordinal_position": 21,
+            "type": "DOUBLE"
+          }
+        ]
+      },
+      "gold.vw_resultado_por_nudo_nacional": {
+        "metrics": {
+          "distinct_counts": {
+            "nudo_nacional": 40,
+            "sistema": 6
+          },
+          "row_count": 44,
+          "sums": {
+            "diferencia_compra_clp": 1760243979.6100094,
+            "energia_compra_contrato_kwh": 2655412338.8891683,
+            "energia_retiro_contrato_kwh": 2581610113.876007,
+            "valor_compra_contrato_clp": 151937845487.06128,
+            "valor_retiro_contrato_clp": 153698089466.67126
+          }
+        },
+        "schema": [
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "sistema",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nudo_nacional",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "grupos_balance",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "BIGINT"
+          },
+          {
+            "name": "contratos_codigo_cne",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "BIGINT"
+          },
+          {
+            "name": "suministradores",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "BIGINT"
+          },
+          {
+            "name": "distribuidoras",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "BIGINT"
+          },
+          {
+            "name": "base_registros_aplicados",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "claves_balance_aplicadas",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "puntos_retiro_armo_aplicados",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "barras_cmg_aplicadas",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "energia_retiro_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 15,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 16,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 17,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "diferencia_compra_clp",
+            "nullable": true,
+            "ordinal_position": 18,
+            "type": "DOUBLE"
+          }
+        ]
+      },
+      "gold.vw_resultado_por_sistema": {
+        "metrics": {
+          "distinct_counts": {
+            "sistema": 6
+          },
+          "row_count": 6,
+          "sums": {
+            "diferencia_compra_clp": 1760243979.609937,
+            "energia_compra_contrato_kwh": 2655412338.889168,
+            "energia_retiro_contrato_kwh": 2581610113.8760066,
+            "valor_compra_contrato_clp": 151937845487.06137,
+            "valor_retiro_contrato_clp": 153698089466.67117
+          }
+        },
+        "schema": [
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "sistema",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "grupos_balance",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "BIGINT"
+          },
+          {
+            "name": "contratos_codigo_cne",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "BIGINT"
+          },
+          {
+            "name": "suministradores",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "BIGINT"
+          },
+          {
+            "name": "distribuidoras",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "BIGINT"
+          },
+          {
+            "name": "base_registros_aplicados",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "claves_balance_aplicadas",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "puntos_retiro_armo_aplicados",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "nudos_nacionales_aplicados",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "barras_cmg_aplicadas",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "HUGEINT"
+          },
+          {
+            "name": "energia_retiro_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 15,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 16,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 17,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "diferencia_compra_clp",
+            "nullable": true,
+            "ordinal_position": 18,
+            "type": "DOUBLE"
+          }
+        ]
+      },
+      "gold.vw_resultado_por_suministrador": {
+        "metrics": {
+          "distinct_counts": {
+            "codigo_coordinado_suministrador": 30,
+            "nombre_corto_suministrador": 30
+          },
+          "row_count": 30,
+          "sums": {
+            "diferencia_compra_clp": 1760243979.6099534,
+            "energia_compra_contrato_kwh": 2655412338.8891673,
+            "energia_mensual_mwh": 2636433.0192468516,
+            "energia_retiro_contrato_kwh": 2581610113.876008,
+            "valor_compra_contrato_clp": 151937845487.0613,
+            "valor_retiro_contrato_clp": 153698089466.67126
+          }
+        },
+        "schema": [
+          {
+            "name": "periodo",
+            "nullable": true,
+            "ordinal_position": 1,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "anio",
+            "nullable": true,
+            "ordinal_position": 2,
+            "type": "INTEGER"
+          },
+          {
+            "name": "mes",
+            "nullable": true,
+            "ordinal_position": 3,
+            "type": "INTEGER"
+          },
+          {
+            "name": "codigo_coordinado_suministrador",
+            "nullable": true,
+            "ordinal_position": 4,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "razon_social_suministrador",
+            "nullable": true,
+            "ordinal_position": 5,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "rut_suministrador",
+            "nullable": true,
+            "ordinal_position": 6,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "nombre_corto_suministrador",
+            "nullable": true,
+            "ordinal_position": 7,
+            "type": "VARCHAR"
+          },
+          {
+            "name": "registros_contrato",
+            "nullable": true,
+            "ordinal_position": 8,
+            "type": "BIGINT"
+          },
+          {
+            "name": "contratos_codigo_cne",
+            "nullable": true,
+            "ordinal_position": 9,
+            "type": "BIGINT"
+          },
+          {
+            "name": "distribuidoras",
+            "nullable": true,
+            "ordinal_position": 10,
+            "type": "BIGINT"
+          },
+          {
+            "name": "grupos_balance",
+            "nullable": true,
+            "ordinal_position": 11,
+            "type": "BIGINT"
+          },
+          {
+            "name": "energia_mensual_mwh",
+            "nullable": true,
+            "ordinal_position": 12,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_retiro_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 13,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_retiro_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 14,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "energia_compra_contrato_kwh",
+            "nullable": true,
+            "ordinal_position": 15,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "valor_compra_contrato_clp",
+            "nullable": true,
+            "ordinal_position": 16,
+            "type": "DOUBLE"
+          },
+          {
+            "name": "diferencia_compra_clp",
+            "nullable": true,
+            "ordinal_position": 17,
+            "type": "DOUBLE"
+          }
+        ]
+      }
+    },
+    "path": "warehouse/monthly/2025/202505/diferencias_compra_202505.duckdb",
+    "size_bytes": 977022976
+  },
+  "identity": {
+    "anio": 2025,
+    "captured_at": "2026-08-15T20:35:38-04:00",
+    "git_commit": "0abc767282c942077b17c74a30f6887d73caec6a",
+    "git_dirty": false,
+    "git_tag": null,
+    "mes": 5,
+    "package_version": "0.1.0",
+    "periodo": "202505",
+    "python_version": "3.12.3",
+    "semestre": "2025S1"
+  },
+  "informational_sizes_bytes": {
+    "duckdb": 977022976,
+    "review_manifest": 7845,
+    "review_xlsx": 964302
+  },
+  "inputs": [
+    {
+      "logical_name": "annual.inputs.mappings_contratos.distribuidora_grupo_balance_base",
+      "path": "config/mappings/annual/2025_distribuidora_grupo_balance_base.csv",
+      "sha256": "bb356620a76fab9027ce5c032a28d9b54b7198ae7a4fc1767c47d4897f4be770",
+      "size_bytes": 1038
+    },
+    {
+      "logical_name": "annual.inputs.mappings_contratos.distribuidora_licitacion_grupo_balance_override",
+      "path": "config/mappings/annual/2025_distribuidora_licitacion_grupo_balance_override.csv",
+      "sha256": "c98df633dc21f527842f0586b80d0098015f79d383f6cb799273570688831c55",
+      "size_bytes": 73
+    },
+    {
+      "logical_name": "annual.inputs.mappings_contratos.suministrador_actual_estandarizado",
+      "path": "config/mappings/annual/2025_suministrador_actual_estandarizado.csv",
+      "sha256": "5bca328ef9e972787d02dd31e2be964e239c4bb2b930135eccd6e82e0bb36ecc",
+      "size_bytes": 4979
+    },
+    {
+      "logical_name": "config.annual",
+      "path": "config/annual/2025.yml",
+      "sha256": "378f49daaf5048210e2f0e3123a7b6ae94eb428465ba2dbf8d3860f28b3b4a09",
+      "size_bytes": 1191
+    },
+    {
+      "logical_name": "config.base",
+      "path": "config/base.yml",
+      "sha256": "f86d24aaceb9c7943a70c702d787d1078bbb7e06fc22fe1b2df4ff9e89511ab8",
+      "size_bytes": 609
+    },
+    {
+      "logical_name": "config.calendar",
+      "path": "config/calendars/2025.yml",
+      "sha256": "c58c0c44e483fee8352d5e566ff4791f79f4371fe00047625a309ae53f3c01ab",
+      "size_bytes": 6045
+    },
+    {
+      "logical_name": "config.period",
+      "path": "config/periods/202505.yml",
+      "sha256": "76dec072e491398d5cf6514a81ed8d60d26dc058cc26bba8abf4a5ef3c176b1d",
+      "size_bytes": 1027
+    },
+    {
+      "logical_name": "config.semester",
+      "path": "config/semesters/2025S1.yml",
+      "sha256": "ad6176a27c6273b0a0ec065733e136039e2af622313ff67bec4e94702a523bf3",
+      "size_bytes": 759
+    },
+    {
+      "logical_name": "period.inputs.balance_valorizado.norte",
+      "path": "data/raw/monthly/2025/202505/balance_valorizado/Medidas_Valorizadas_15min_Norte Distribución.csv",
+      "sha256": "ceb032751ef1f499f73900af421cfec72c318943b95c3822c2bc24e332eb6ccb",
+      "size_bytes": 3108658102
+    },
+    {
+      "logical_name": "period.inputs.balance_valorizado.sur",
+      "path": "data/raw/monthly/2025/202505/balance_valorizado/Medidas_Valorizadas_15min_Sur Distribución.csv",
+      "sha256": "a9d8403cd59396ddee85de7a3d228846bbb66cfd47b2fdb7119a750d264be6b5",
+      "size_bytes": 2371698072
+    },
+    {
+      "logical_name": "period.inputs.cmg.archivo",
+      "path": "data/raw/monthly/2025/202505/cmg/cmg2505_15min_formateado_def.csv",
+      "sha256": "dfb2b3e573d6da3abcb1bf8e438432232501feaf1749f6ff75b24046c7abe9c4",
+      "size_bytes": 322952286
+    },
+    {
+      "logical_name": "period.inputs.contratos_regulados.archivo",
+      "path": "data/raw/annual/2025/contratos_regulados/Montos-Contratados-y-Facturados-2025-feb26.xlsx",
+      "sha256": "218edc413fe90f3b1adc737b8631485d76d73023677142efc57bf6145d3db0ce",
+      "size_bytes": 3078689
+    },
+    {
+      "logical_name": "period.inputs.factores_perdida.archivo",
+      "path": "data/raw/monthly/2025/202505/factores_perdida/factores_perdida_energia_202505.csv",
+      "sha256": "393c18715efd3dc73be211880e72b0c70528a6a968735ed9cd29cbf812e2383e",
+      "size_bytes": 149
+    },
+    {
+      "logical_name": "period.inputs.factores_referenciacion.archivo",
+      "path": "data/raw/semestral/2025S1/factores_referenciacion/Tablas Informe 1erSem2025 v.02.xlsx",
+      "sha256": "8f85cbcb324356ee329d5997611b4cd905ae98ac2de022188249be2fc9848d54",
+      "size_bytes": 102026
+    },
+    {
+      "logical_name": "period.mappings.barra_balance_a_punto_retiro_armo",
+      "path": "config/mappings/2025S1_barra_balance_a_punto_retiro_armo.csv",
+      "sha256": "0326cd2b179758d488fb00e586d324e7f450d7762d544750e409a46c1dee0a64",
+      "size_bytes": 10655
+    },
+    {
+      "logical_name": "period.mappings.nudo_nacional_a_barra_cmg",
+      "path": "config/mappings/2025S1_nudo_nacional_a_barra_cmg.csv",
+      "sha256": "5e277679822bd495a60b92ad4a6b59bcd74939afc178d7aaee4d8960c63d451c",
+      "size_bytes": 1850
+    }
+  ],
+  "review_manifest": {
+    "normalized": {
+      "artifacts": [
+        {
+          "description": "Reporte Excel subible de revisión.",
+          "format": "xlsx",
+          "logical_name": "review_report_excel",
+          "path": "publish\\monthly\\2025\\202505\\reporte_diferencias_compra_202505_revision.xlsx"
+        },
+        {
+          "description": "README del paquete de revisión.",
+          "format": "txt",
+          "logical_name": "readme",
+          "path": "publish\\monthly\\2025\\202505\\README_revision_202505.txt"
+        }
+      ],
+      "excluded_from_package": [
+        "warehouse/**/*.duckdb",
+        "data/raw/**",
+        "data/bronze/**",
+        "data/silver/**",
+        "data/gold/**",
+        "runs/**",
+        "logs/**",
+        "scratch/**",
+        "*.parquet",
+        "*.duckdb",
+        "*.wal",
+        "*.log",
+        "*.tmp"
+      ],
+      "package": {
+        "anio": 2025,
+        "mes": 5,
+        "output_dir": "publish\\monthly\\2025\\202505",
+        "periodo": "202505",
+        "process": "Diferencias por Compra",
+        "status": "ok",
+        "type": "review_package"
+      },
+      "publication_policy": {
+        "internal_duckdb_included": false,
+        "internal_engine": "DuckDB mensual interna",
+        "on_demand_detail_policy": "Ante observaciones específicas, el detalle puede extraerse desde la DuckDB interna mensual bajo alcance controlado.",
+        "reason": "La DuckDB mensual interna es motor de cálculo y respaldo técnico. No se incluye en el paquete estándar porque contiene objetos internos y puede crecer de forma excesiva para publicación mensual.",
+        "standard_delivery_artifact": "Excel de revisión"
+      },
+      "report_checks": [
+        {
+          "category": "inputs",
+          "details": {
+            "database_path": "warehouse\\monthly\\2025\\202505\\diferencias_compra_202505.duckdb"
+          },
+          "message": "Existe la base DuckDB mensual requerida.",
+          "name": "review.database.exists",
+          "severity": "info",
+          "status": "ok"
+        },
+        {
+          "category": "inputs",
+          "details": {
+            "bronze_balance_path": "data\\bronze\\monthly\\2025\\202505\\balance_valorizado_regulado_15min.parquet"
+          },
+          "message": "Existe el parquet bronze original del balance valorizado.",
+          "name": "review.inputs.bronze_balance.exists",
+          "severity": "info",
+          "status": "ok"
+        },
+        {
+          "category": "outputs",
+          "details": {
+            "output_path": "publish\\monthly\\2025\\202505\\reporte_diferencias_compra_202505_revision.xlsx",
+            "overwrite": true
+          },
+          "message": "Política de salida validada.",
+          "name": "review.output.overwrite_policy",
+          "severity": "info",
+          "status": "ok"
+        },
+        {
+          "category": "inputs",
+          "details": {
+            "required_objects": [
+              "gold.fact_base_compra_valorizada_15min",
+              "gold.vw_detalle_contrato_15min",
+              "gold.vw_resultado_por_contrato",
+              "gold.vw_resultado_por_sistema",
+              "gold.vw_resultado_por_grupo_balance",
+              "gold.vw_resultado_por_barra_retiro",
+              "gold.vw_resultado_por_distribuidora",
+              "silver.contratos_regulados_prorrata_mensual",
+              "audit.audit_resumen_gold",
+              "audit.audit_cuadres_gold"
+            ]
+          },
+          "message": "Existen los objetos requeridos para construir el reporte subible.",
+          "name": "review.database.required_objects",
+          "severity": "info",
+          "status": "ok"
+        },
+        {
+          "category": "business",
+          "details": {},
+          "message": "Los totales del reporte subible coinciden con gold.vw_resultado_por_sistema.",
+          "name": "review.report.totals_vs_gold",
+          "severity": "info",
+          "status": "ok"
+        },
+        {
+          "category": "outputs",
+          "details": {
+            "output_path": "publish\\monthly\\2025\\202505\\reporte_diferencias_compra_202505_revision.xlsx"
+          },
+          "message": "Se generó el reporte Excel de revisión.",
+          "name": "review.output.exists",
+          "severity": "info",
+          "status": "ok"
+        }
+      ],
+      "report_sheets": [
+        {
+          "rows_written": 867,
+          "sheet_name": "02_INFORME",
+          "source_objects": [
+            "gold.vw_resultado_por_contrato"
+          ],
+          "title": "Informe por distribuidora y suministrador"
+        },
+        {
+          "rows_written": 2250,
+          "sheet_name": "03_RESULTADOS x CONTRATO",
+          "source_objects": [
+            "gold.vw_detalle_contrato_15min"
+          ],
+          "title": "Resultados por contrato"
+        },
+        {
+          "rows_written": 74,
+          "sheet_name": "04_RESULTADOS x SISTEMA",
+          "source_objects": [
+            "gold.vw_detalle_contrato_15min"
+          ],
+          "title": "Resultados por sistema"
+        },
+        {
+          "rows_written": 2406,
+          "sheet_name": "05_REVISA_RETIROS",
+          "source_objects": [
+            "data/bronze/.../balance_valorizado_regulado_15min.parquet",
+            "gold.vw_resultado_por_grupo_balance",
+            "gold.vw_resultado_por_barra_retiro",
+            "gold.vw_resultado_por_distribuidora",
+            "gold.vw_detalle_contrato_15min"
+          ],
+          "title": "Revisión operativa de retiros"
+        },
+        {
+          "rows_written": 1898,
+          "sheet_name": "06_ASOCIACION BARRA",
+          "source_objects": [
+            "gold.fact_base_compra_valorizada_15min"
+          ],
+          "title": "Asociación de barras y factores de referenciación"
+        },
+        {
+          "rows_written": 6,
+          "sheet_name": "07_PARAMETROS",
+          "source_objects": [
+            "gold.fact_base_compra_valorizada_15min"
+          ],
+          "title": "Parámetros mensuales de cálculo"
+        },
+        {
+          "rows_written": 3530,
+          "sheet_name": "08_MCYF",
+          "source_objects": [
+            "silver.contratos_regulados_prorrata_mensual"
+          ],
+          "title": "MCYF procesado y enriquecido"
+        },
+        {
+          "rows_written": 51,
+          "sheet_name": "09_AUDITORIA",
+          "source_objects": [
+            "audit.audit_resumen_gold",
+            "audit.audit_cuadres_gold"
+          ],
+          "title": "Auditoría resumida"
+        }
+      ],
+      "report_summary": {
+        "anio": 2025,
+        "artifacts": 1,
+        "checks": 6,
+        "critical_errors": 0,
+        "finished_at": "2026-08-15T20:05:15",
+        "mes": 5,
+        "output_path": "publish\\monthly\\2025\\202505\\reporte_diferencias_compra_202505_revision.xlsx",
+        "periodo": "202505",
+        "sheets": 8,
+        "started_at": "2026-08-15T20:04:32",
+        "status": "ok",
+        "warnings": 0
+      },
+      "source_references": {
+        "audit_objects": [
+          "audit.audit_resumen_gold",
+          "audit.audit_cuadres_gold"
+        ],
+        "bronze_balance_parquet": "data\\bronze\\monthly\\2025\\202505\\balance_valorizado_regulado_15min.parquet",
+        "gold_result_objects": [
+          "gold.vw_resultado_por_contrato",
+          "gold.vw_detalle_contrato_15min",
+          "gold.vw_resultado_por_sistema",
+          "gold.vw_resultado_por_grupo_balance",
+          "gold.vw_resultado_por_barra_retiro",
+          "gold.vw_resultado_por_distribuidora",
+          "gold.fact_base_compra_valorizada_15min"
+        ],
+        "internal_monthly_duckdb": "warehouse\\monthly\\2025\\202505\\diferencias_compra_202505.duckdb",
+        "mcyf_processed_object": "silver.contratos_regulados_prorrata_mensual"
+      }
+    },
+    "path": "publish/monthly/2025/202505/manifest_revision_202505.json"
+  },
+  "review_workbook": {
+    "path": "publish/monthly/2025/202505/reporte_diferencias_compra_202505_revision.xlsx",
+    "sheet_names": [
+      "01_PORTADA",
+      "02_INFORME",
+      "03_RESULTADOS x CONTRATO",
+      "04_RESULTADOS x SISTEMA",
+      "05_REVISA_RETIROS",
+      "06_ASOCIACION BARRA",
+      "07_PARAMETROS",
+      "08_MCYF",
+      "09_AUDITORIA"
+    ],
+    "sheets": [
+      {
+        "first_meaningful_row": {
+          "row": 4,
+          "values": [
+            "Proceso",
+            "Diferencias por Compra"
+          ]
+        },
+        "max_column": 2,
+        "max_row": 20,
+        "merged_ranges": [],
+        "name": "01_PORTADA",
+        "show_grid_lines": false,
+        "zoom_scale": 80
+      },
+      {
+        "first_meaningful_row": {
+          "row": 2,
+          "values": [
+            "DISTRIBUIDORAS",
+            "SUMINISTRADOR",
+            "Fisico_Pto_Retiro [kWh]",
+            "Valorizado_Pto_Retiro [$]",
+            "Fisico_Pto_Compra [kWh]",
+            "Valorizado_Pto_Compra [$]",
+            "Diferencia_Mensual [$]"
+          ]
+        },
+        "max_column": 7,
+        "max_row": 901,
+        "merged_ranges": [],
+        "name": "02_INFORME",
+        "show_grid_lines": false,
+        "zoom_scale": 80
+      },
+      {
+        "first_meaningful_row": {
+          "row": 2,
+          "values": [
+            "DISTRIBUIDORAS",
+            "SUMINISTRADOR ACTUAL",
+            "ZONA",
+            "CONTRATOS_CODIGO_CNE",
+            "Fisico_Pto_Retiro [kWh]",
+            "Valorizado_Pto_Retiro [$]",
+            "Fisico_Pto_Compra [kWh]",
+            "Valorizado_Pto_Compra [$]",
+            "Diferencia_Mensual [$]"
+          ]
+        },
+        "max_column": 9,
+        "max_row": 2284,
+        "merged_ranges": [],
+        "name": "03_RESULTADOS x CONTRATO",
+        "show_grid_lines": false,
+        "zoom_scale": 80
+      },
+      {
+        "first_meaningful_row": {
+          "row": 2,
+          "values": [
+            "DISTRIBUIDORAS",
+            "ZONA",
+            "Fisico_Pto_Retiro [kWh]",
+            "Valorizado_Pto_Retiro [$]",
+            "Fisico_Pto_Compra [kWh]",
+            "Valorizado_Pto_Compra [$]",
+            "Diferencia_Mensual [$]",
+            "Dif_Unit [$ / kWh]"
+          ]
+        },
+        "max_column": 8,
+        "max_row": 119,
+        "merged_ranges": [],
+        "name": "04_RESULTADOS x SISTEMA",
+        "show_grid_lines": false,
+        "zoom_scale": 80
+      },
+      {
+        "first_meaningful_row": {
+          "row": 1,
+          "values": [
+            "1. Retiro original por grupo balance",
+            null,
+            null,
+            "2. Retiro procesado por grupo balance",
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "max_column": 8,
+        "max_row": 1946,
+        "merged_ranges": [],
+        "name": "05_REVISA_RETIROS",
+        "show_grid_lines": false,
+        "zoom_scale": 80
+      },
+      {
+        "first_meaningful_row": {
+          "row": 2,
+          "values": [
+            "Sistema",
+            "Punto de Retiro",
+            "Nudo Nacional",
+            "FR"
+          ]
+        },
+        "max_column": 4,
+        "max_row": 1908,
+        "merged_ranges": [],
+        "name": "06_ASOCIACION BARRA",
+        "show_grid_lines": false,
+        "zoom_scale": 80
+      },
+      {
+        "first_meaningful_row": {
+          "row": 2,
+          "values": [
+            "Sistema",
+            "Factor Pérdida Energía"
+          ]
+        },
+        "max_column": 2,
+        "max_row": 8,
+        "merged_ranges": [],
+        "name": "07_PARAMETROS",
+        "show_grid_lines": false,
+        "zoom_scale": 80
+      },
+      {
+        "first_meaningful_row": {
+          "row": 2,
+          "values": [
+            "DISTRIBUIDORA_ORIGINAL",
+            "DISTRIBUIDORA",
+            "LICITACION",
+            "ADJUDICATARIA",
+            "SUMINISTRADOR ACTUAL ORIGINAL",
+            "SUMINISTRADOR ACTUAL",
+            "CODIGO COORDINADO SUMINISTRADOR",
+            "RAZON SOCIAL SUMINISTRADOR",
+            "RUT SUMINISTRADOR",
+            "TIPO BLOQUE",
+            "BLOQUE",
+            "BLOQUE2",
+            "CONTRATOS_CODIGO_CNE",
+            "VIGENCIA INICIO",
+            "VIGENCIA FIN",
+            "RECONVERSION",
+            "ENERGIA CONTRATADA ANUAL [MWh]",
+            "ENERGIA MENSUAL [MWh]",
+            "GRUPO",
+            "GRUPO BALANCE BASE",
+            "GRUPO BALANCE OVERRIDE",
+            "GRUPO BALANCE FINAL",
+            "GRUPO_BALANCE",
+            "NOMBRE_CORTO_BALANCE",
+            "ENERGIA TOTAL GRUPO BALANCE [MWh]",
+            "PRORRATA GRUPO BALANCE"
+          ]
+        },
+        "max_column": 26,
+        "max_row": 3532,
+        "merged_ranges": [],
+        "name": "08_MCYF",
+        "show_grid_lines": false,
+        "zoom_scale": 80
+      },
+      {
+        "first_meaningful_row": {
+          "row": 2,
+          "values": [
+            "Etapa",
+            "Estado",
+            "Errores críticos",
+            "Warnings",
+            "Checks OK",
+            "Checks totales",
+            "Fecha auditoría",
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "max_column": 11,
+        "max_row": 57,
+        "merged_ranges": [],
+        "name": "09_AUDITORIA",
+        "show_grid_lines": false,
+        "zoom_scale": 80
+      }
+    ],
+    "size_bytes": 964302
+  },
+  "silver": {
+    "balance_regulado_mapeado_15min": {
+      "metrics": {
+        "distinct_counts": {
+          "clave": 1419,
+          "cuarto_hora": 2976,
+          "nombre_corto_balance": 93,
+          "punto_retiro_armo": 378
+        },
+        "row_count": 4222944,
+        "sums": {
+          "energia_retiro_kwh": 2581610113.8760037,
+          "valor_retiro_clp": 153698089466.67133
+        }
+      },
+      "path": "data/silver/monthly/2025/202505/balance_regulado_mapeado_15min.parquet",
+      "schema": [
+        {
+          "name": "periodo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "anio",
+          "nullable": true,
+          "type": "int32"
+        },
+        {
+          "name": "mes",
+          "nullable": true,
+          "type": "int8"
+        },
+        {
+          "name": "fuente_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "cuarto_hora",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "fecha_medicion_raw",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fecha_medicion",
+          "nullable": true,
+          "type": "timestamp[us]"
+        },
+        {
+          "name": "nombre_barra_retiro",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "tension_retiro",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "punto_retiro_armo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "clave",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "descripcion",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "nombre_corto_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "tipo_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "medida_3_raw",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "valorizado_clp_raw",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "cmg_retiro_clp_kwh_raw",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "energia_retiro_kwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "valor_retiro_clp",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "mapping_archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "mapping_fila_origen",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "mapping_bronze_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "mapping_bronze_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fila_origen",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "bronze_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "bronze_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "silver_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "silver_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        }
+      ],
+      "size_bytes": 41874680
+    },
+    "base_compra_grupo_15min": {
+      "metrics": {
+        "distinct_counts": {
+          "clave": 1419,
+          "cuarto_hora": 2976,
+          "nombre_barra_cmg": 40,
+          "nombre_corto_balance": 93,
+          "nudo_nacional": 40,
+          "punto_retiro_armo": 378,
+          "sistema": 6
+        },
+        "row_count": 16427520,
+        "sums": {
+          "energia_compra_nudo_kwh": 2655412338.889141,
+          "energia_retiro_kwh": 10885909878.683529,
+          "energia_retiro_ref_kwh": 2581610113.876009,
+          "valor_retiro_clp": 653999051720.1343,
+          "valor_retiro_ref_clp": 153698089466.6704
+        }
+      },
+      "path": "data/silver/monthly/2025/202505/base_compra_grupo_15min.parquet",
+      "schema": [
+        {
+          "name": "periodo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "anio",
+          "nullable": true,
+          "type": "int32"
+        },
+        {
+          "name": "mes",
+          "nullable": true,
+          "type": "int8"
+        },
+        {
+          "name": "fuente_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "cuarto_hora",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "fecha_medicion_raw",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fecha_medicion",
+          "nullable": true,
+          "type": "timestamp[us]"
+        },
+        {
+          "name": "nombre_barra_retiro",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "tension_retiro",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "punto_retiro_armo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "sistema",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "nudo_nacional",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "nombre_barra_compra",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "tension_compra",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "nombre_barra_cmg",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "clave",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "descripcion",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "nombre_corto_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "tipo_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "medida_3_raw",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "valorizado_clp_raw",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "cmg_retiro_clp_kwh_raw",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "cmg_compra_clp_kwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "energia_retiro_kwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "valor_retiro_clp",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "factor_referenciacion",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "energia_retiro_ref_kwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "valor_retiro_ref_clp",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "factor_perdida_energia",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "energia_compra_nudo_kwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "mapping_archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "mapping_fila_origen",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "mapping_bronze_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "mapping_bronze_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fr_archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fr_hoja_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fr_celda_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fr_bronze_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fr_bronze_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fp_archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fp_fila_origen",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "fp_bronze_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fp_bronze_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "mapping_nudo_archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "mapping_nudo_fila_origen",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "mapping_nudo_bronze_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "mapping_nudo_bronze_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "cmg_archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "cmg_fila_origen",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "cmg_bronze_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "cmg_bronze_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fila_origen",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "bronze_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "bronze_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "balance_mapeado_silver_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "balance_mapeado_silver_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "silver_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "silver_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        }
+      ],
+      "size_bytes": 383353928
+    },
+    "cobertura_contratos_balance": {
+      "metrics": {
+        "distinct_counts": {
+          "nombre_corto_balance": 93
+        },
+        "row_count": 93,
+        "sums": {
+          "energia_compra_nudo_kwh": 2655412338.889169,
+          "energia_retiro_ref_kwh": 2581610113.8760076,
+          "valor_retiro_ref_clp": 153698089466.67133
+        }
+      },
+      "path": "data/silver/monthly/2025/202505/cobertura_contratos_balance.parquet",
+      "schema": [
+        {
+          "name": "periodo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "anio",
+          "nullable": true,
+          "type": "int32"
+        },
+        {
+          "name": "mes",
+          "nullable": true,
+          "type": "int8"
+        },
+        {
+          "name": "nombre_corto_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "nombre_corto_balance_key",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "estado_cobertura",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "observacion_cobertura",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "tiene_contratos",
+          "nullable": true,
+          "type": "bool"
+        },
+        {
+          "name": "tiene_base_compra",
+          "nullable": true,
+          "type": "bool"
+        },
+        {
+          "name": "contratos_registros",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "contratos_distintos",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "distribuidoras",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "licitaciones",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "suministradores",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "energia_contrato_mensual_mwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "prorrata_suma",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "prorrata_min",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "prorrata_max",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "desviacion_prorrata",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "base_compra_registros",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "claves_balance",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "puntos_retiro_armo",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "sistemas",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "nudos_nacionales",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "cuartos_hora",
+          "nullable": true,
+          "type": "uint32"
+        },
+        {
+          "name": "energia_retiro_ref_kwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "energia_retiro_ref_mwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "valor_retiro_ref_clp",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "energia_compra_nudo_kwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "energia_compra_nudo_mwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "ratio_energia_balance_vs_contrato",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "silver_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "silver_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        }
+      ],
+      "size_bytes": 21183
+    },
+    "contratos_regulados_prorrata_mensual": {
+      "metrics": {
+        "distinct_counts": {
+          "codigo_cne": 1719,
+          "codigo_coordinado_suministrador": 30,
+          "distribuidora": 31,
+          "grupo_balance": 93,
+          "nombre_corto_balance": 93,
+          "nombre_corto_suministrador": 30
+        },
+        "row_count": 3530,
+        "sums": {
+          "energia_mensual_mwh": 2636433.019246852
+        }
+      },
+      "path": "data/silver/monthly/2025/202505/contratos_regulados_prorrata_mensual.parquet",
+      "schema": [
+        {
+          "name": "periodo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "anio",
+          "nullable": true,
+          "type": "int32"
+        },
+        {
+          "name": "mes",
+          "nullable": true,
+          "type": "int8"
+        },
+        {
+          "name": "distribuidora_raw",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "distribuidora_key",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "distribuidora_canonica",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "distribuidora",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "licitacion",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "adjudicataria",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "suministrador_actual_raw",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "codigo_coordinado_suministrador",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "razon_social_suministrador",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "rut_suministrador",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "nombre_corto_suministrador",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "tipo_bloque",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "bloque",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "bloque2",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "codigo_cne",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "vigencia_inicio",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "vigencia_fin",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "reconversion",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "energia_contratada_anual_mwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "energia_mensual_mwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "grupo",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "grupo_balance_base",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "grupo_balance_override",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "grupo_balance_final",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "grupo_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "nombre_corto_balance",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "energia_total_grupo_balance_mwh",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "prorrata_grupo_balance",
+          "nullable": true,
+          "type": "double"
+        },
+        {
+          "name": "archivo_origen",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "fila_origen",
+          "nullable": true,
+          "type": "int64"
+        },
+        {
+          "name": "bronze_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "bronze_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "silver_run_id",
+          "nullable": true,
+          "type": "large_string"
+        },
+        {
+          "name": "silver_loaded_at",
+          "nullable": true,
+          "type": "large_string"
+        }
+      ],
+      "size_bytes": 99668
+    }
+  }
+}
