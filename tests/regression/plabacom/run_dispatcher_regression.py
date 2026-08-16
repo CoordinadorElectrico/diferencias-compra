@@ -81,7 +81,7 @@ def main() -> int:
             periodo=periodo,
             root=ROOT,
             overwrite=True,
-            compute_hash=False,
+            compute_hash=True,
             fail_fast=True,
             verbose=True,
         )
