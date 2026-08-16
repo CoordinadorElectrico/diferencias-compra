@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import click
+from typer.core import TyperCommand, TyperGroup, TyperOption
 from typer.main import get_command
 from typer.testing import CliRunner
 
@@ -13,20 +13,39 @@ RUNNER = CliRunner()
 COMMAND_NAME = "resolver-regimen"
 
 
-def _command() -> click.Command:
+def _root_command() -> TyperGroup:
     root = get_command(app)
-    assert isinstance(root, click.Group)
+
+    assert isinstance(root, TyperGroup)
+
+    return root
+
+
+def _command() -> TyperCommand:
+    root = _root_command()
+
     assert COMMAND_NAME in root.commands
-    return root.commands[COMMAND_NAME]
+
+    command = root.commands[COMMAND_NAME]
+
+    assert isinstance(command, TyperCommand)
+
+    return command
 
 
-def _options() -> dict[str, click.Option]:
-    result: dict[str, click.Option] = {}
+def _options() -> dict[str, TyperOption]:
+    result: dict[str, TyperOption] = {}
+
     for parameter in _command().params:
-        if not isinstance(parameter, click.Option):
+        if not isinstance(parameter, TyperOption):
             continue
-        for name in (*parameter.opts, *parameter.secondary_opts):
+
+        for name in (
+            *parameter.opts,
+            *parameter.secondary_opts,
+        ):
             result[name] = parameter
+
     return result
 
 
@@ -48,11 +67,13 @@ def test_resolver_regimen_cli_contract() -> None:
 
 def test_resolver_regimen_help_executes() -> None:
     result = RUNNER.invoke(app, [COMMAND_NAME, "--help"])
+
     assert result.exit_code == 0
 
 
 def test_resolver_regimen_rejects_missing_period() -> None:
     result = RUNNER.invoke(app, [COMMAND_NAME])
+
     assert result.exit_code == 2
 
 
