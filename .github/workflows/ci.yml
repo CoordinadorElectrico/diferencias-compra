@@ -61,7 +61,9 @@ jobs:
           tests/execution
           tests/contracts/test_cli_regime_contract.py
           tests/contracts/test_cli_period_contract.py
+          tests/review/test_package_execution_provenance.py
           tests/regression/plabacom/run_dispatcher_regression.py
+          tests/regression/plabacom/test_dispatcher_provenance.py
 
       - name: Ejecutar suite publica
         run: python -m pytest tests -q -m "not private_regression"
