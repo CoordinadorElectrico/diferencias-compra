@@ -90,6 +90,8 @@ VOLATILE_MANIFEST_KEYS = {
     "created_at",
     "updated_at",
     "loaded_at",
+    "started_at",
+    "finished_at",
     "timestamp",
     "run_id",
     "elapsed_seconds",

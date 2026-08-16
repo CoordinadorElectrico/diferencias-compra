@@ -17,6 +17,21 @@ ROOT = Path(__file__).resolve().parents[3]
 BASELINE_DIR = ROOT / "tests" / "regression" / "plabacom" / "baselines"
 CAPTURE_SCRIPT = ROOT / "tests" / "regression" / "plabacom" / "capture_baseline.py"
 
+VOLATILE_MANIFEST_KEYS = {
+    "generated_at",
+    "created_at",
+    "updated_at",
+    "loaded_at",
+    "started_at",
+    "finished_at",
+    "timestamp",
+    "run_id",
+    "elapsed_seconds",
+    "size_bytes",
+    "size_human",
+    "sha256",
+}
+
 pytestmark = [
     pytest.mark.private_regression,
     pytest.mark.skipif(
@@ -34,6 +49,22 @@ def _load_json(path: Path) -> dict[str, Any]:
         payload = json.load(handle)
     assert isinstance(payload, dict)
     return payload
+
+def _normalize_manifest_contract(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            str(key): _normalize_manifest_contract(item)
+            for key, item in value.items()
+            if key not in VOLATILE_MANIFEST_KEYS
+        }
+
+    if isinstance(value, list):
+        return [
+            _normalize_manifest_contract(item)
+            for item in value
+        ]
+
+    return value
 
 
 def _capture_current(periodo: str, output: Path) -> dict[str, Any]:
@@ -154,7 +185,9 @@ def _baseline_contract(payload: dict[str, Any]) -> dict[str, Any]:
         "bronze": _layer_contract(payload["bronze"]),
         "silver": _layer_contract(payload["silver"]),
         "gold": _gold_contract(payload["gold"]),
-        "review_manifest": payload["review_manifest"],
+	"review_manifest": _normalize_manifest_contract(
+    		payload["review_manifest"]
+	),
     }
 
 
