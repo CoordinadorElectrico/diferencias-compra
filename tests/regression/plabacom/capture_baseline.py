@@ -618,6 +618,11 @@ def capture_manifest(cfg: ProjectConfig) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as handle:
         payload = json.load(handle)
 
+    # Fase 0 congela la semántica productiva v0.3.1. La provenance de v0.4.0
+    # es un bloque aditivo validado por tests propios y no debe invalidar esos golden.
+    if isinstance(payload, dict):
+        payload.pop("execution_provenance", None)
+
     return {
         "path": relative_path(root, path),
         "normalized": normalize_manifest(payload),

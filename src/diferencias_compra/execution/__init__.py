@@ -1,6 +1,9 @@
 """Resolución centralizada y despacho de regímenes operacionales."""
 
 from diferencias_compra.execution.current import (
+    CURRENT_ADAPTER_ID,
+    CURRENT_BASELINE_REFERENCE,
+    CURRENT_METHODOLOGY_ID,
     CURRENT_PIPELINE_ID,
     CURRENT_STAGE_ORDER,
     PLABACOM_REGIME_ID,
@@ -16,6 +19,10 @@ from diferencias_compra.execution.dispatcher import (
     PipelineDispatchError,
     build_period,
     render_period_build_report,
+)
+from diferencias_compra.execution.metadata import (
+    EXECUTION_METADATA_SCHEMA_VERSION,
+    ExecutionMetadataError,
 )
 from diferencias_compra.execution.models import (
     RegimeConfigurationError,
@@ -35,13 +42,18 @@ from diferencias_compra.execution.resolver import (
 )
 
 __all__ = [
+    "CURRENT_ADAPTER_ID",
+    "CURRENT_BASELINE_REFERENCE",
+    "CURRENT_METHODOLOGY_ID",
     "CURRENT_PIPELINE_ID",
     "CURRENT_STAGE_ORDER",
+    "EXECUTION_METADATA_SCHEMA_VERSION",
     "PLABACOM_REGIME_ID",
     "CurrentPipelineDependencies",
     "CurrentPipelineError",
     "CurrentPipelineRequest",
     "CurrentPlabacomPipeline",
+    "ExecutionMetadataError",
     "PipelineDispatchError",
     "PipelineDispatcher",
     "RegimeConfigurationError",
