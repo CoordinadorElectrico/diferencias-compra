@@ -64,6 +64,9 @@ jobs:
           tests/review/test_package_execution_provenance.py
           tests/regression/plabacom/run_dispatcher_regression.py
           tests/regression/plabacom/test_dispatcher_provenance.py
+          src/diferencias_compra/historical
+          tests/historical
+          tests/contracts/test_cli_historical_contract.py
 
       - name: Ejecutar suite publica
         run: python -m pytest tests -q -m "not private_regression"
@@ -79,3 +82,6 @@ jobs:
 
       - name: Smoke test construir periodo
         run: difcompra construir-periodo --help
+
+      - name: Smoke test discovery historico
+        run: difcompra historico --help
