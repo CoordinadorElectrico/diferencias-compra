@@ -92,6 +92,7 @@ from diferencias_compra.silver.contratos import (
     build_silver_contratos,
     render_silver_contratos_report,
 )
+from diferencias_compra.historical.cli import historical_app
 from diferencias_compra.reports.builder import (
     build_reports_layer,
     render_reports_layer_report,
@@ -103,6 +104,8 @@ app = typer.Typer(
     help="CLI para la automatización del cálculo de Diferencias por Compra.",
     no_args_is_help=True,
 )
+
+app.add_typer(historical_app, name="historico")
 
 
 @app.callback()
