@@ -7,58 +7,72 @@ resolution_minutes: 15
 exhaustive_source_schema: false
 column_matching: case_insensitive
 fields:
-  - name: BARRA
-    required: true
-    unit: null
-    semantic: Identificador historico combinado de barra y tension.
-    canonical_name: null
-  - name: CMG[CLP/KWh]
-    required: true
-    unit: CLP/kWh
-    semantic: Costo marginal del intervalo quinceminutal.
-    canonical_name: cmg_intervalo_clp_kwh
-  - name: FECHA
-    required: true
-    unit: null
-    semantic: Fecha civil auxiliar de la fuente CMg.
-    canonical_name: null
-  - name: HORA
-    required: true
-    unit: null
-    semantic: Hora civil auxiliar de la fuente CMg.
-    canonical_name: null
-  - name: MINUTO
-    required: true
-    unit: null
-    semantic: Minuto civil auxiliar de la fuente CMg.
-    canonical_name: null
-  - name: CMG[USD/MWh]
-    required: false
-    unit: USD/MWh
-    semantic: Campo observado en el schema CMg PRE-PLABACOM 15m.
-    canonical_name: null
-  - name: USD
-    required: false
-    unit: null
-    semantic: Campo observado en el schema CMg PRE-PLABACOM 15m.
-    canonical_name: null
+- name: BARRA
+  required: true
+  unit: null
+  semantic: Identificador historico combinado de barra y tension.
+  canonical_name: null
+- name: CMG[CLP/KWh]
+  required: true
+  unit: CLP/kWh
+  semantic: Costo marginal local del intervalo quinceminutal. El alias histórico CMg[$/KWh] representa
+    CLP/kWh.
+  canonical_name: cmg_intervalo_clp_kwh
+  aliases:
+  - CMg[$/KWh]
+- name: FECHA
+  required: true
+  unit: null
+  semantic: Fecha civil auxiliar de la fuente CMg.
+  canonical_name: null
+- name: HORA
+  required: true
+  unit: null
+  semantic: Hora civil auxiliar de la fuente CMg.
+  canonical_name: null
+- name: MINUTO
+  required: true
+  unit: null
+  semantic: Minuto civil auxiliar de la fuente CMg.
+  canonical_name: null
+- name: CMG[USD/MWh]
+  required: false
+  unit: USD/MWh
+  semantic: Costo marginal internacional observado. CMg[mills/kWh] y CMG[USD/MWh] representan el mismo
+    concepto numérico (1 mill/kWh = 1 USD/MWh).
+  canonical_name: null
+  aliases:
+  - CMg[mills/kWh]
+- name: USD
+  required: false
+  unit: null
+  semantic: Campo observado en el schema CMg PRE-PLABACOM 15m.
+  canonical_name: null
 key_roles:
   source_temporal:
-    - FECHA
-    - HORA
-    - MINUTO
+  - FECHA
+  - HORA
+  - MINUTO
 provenance:
   status: confirmed
   phases:
-    - 5
+  - 5
+  - 8
   observed_periods:
-    - '202504'
+  - '202407'
+  - '202409'
+  - '202504'
   evidence:
-    - equivalence_matrix.csv
-    - derivation_map.csv
-    - temporal_model.json
-    - phase5_gate.json
-  evidence_package_sha256: "f1cb676c9d2b34f87e8df54fbe162300eca3aadc42317a90cb055dd82d1ed158"
+  - equivalence_matrix.csv
+  - derivation_map.csv
+  - temporal_model.json
+  - phase5_gate.json
+  - cmg_semantic_alias_probe.json
+  evidence_package_sha256: f1cb676c9d2b34f87e8df54fbe162300eca3aadc42317a90cb055dd82d1ed158
+  supplemental_evidence:
+  - artifact: cmg_semantic_alias_probe.json
+    sha256: 64807a976ab6b645aee6037f9c4d5d64db8ec1c4b9c76e8ea942a0e37575e55a
 compatibility:
   canonical_derivation:
-    intervalo_operacional: Derivado del orden operacional mensual preservando excepciones DST; no desde un timestamp civil como llave primaria.
+    intervalo_operacional: Derivado del orden operacional mensual preservando excepciones DST; no desde
+      un timestamp civil como llave primaria.

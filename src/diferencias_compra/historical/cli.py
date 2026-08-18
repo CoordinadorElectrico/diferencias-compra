@@ -8,6 +8,7 @@ from rich.console import Console
 from rich.table import Table
 
 from diferencias_compra.execution.models import RegimeError
+from diferencias_compra.historical.adapters.cli import register_pre_plabacom_15m_command
 from diferencias_compra.historical.catalog import HistoricalDiscoveryError
 from diferencias_compra.historical.discovery import (
     SchemaComparisonError,
@@ -287,3 +288,6 @@ def comparar_schemas(
     console.print(table)
     console.print(f"[bold]Estado:[/bold] {'sin cambios' if unchanged else 'generado'}")
     console.print(f"[bold]Salida:[/bold] {path}")
+
+
+register_pre_plabacom_15m_command(historical_app)
