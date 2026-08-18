@@ -1,0 +1,111 @@
+schema_version: 1
+contract_id: pre_plabacom_hourly_balance_v1
+kind: source
+role: balance_valorizado
+regime_id: pre_plabacom_hourly_v1
+resolution_minutes: 60
+exhaustive_source_schema: false
+column_matching: case_insensitive
+valuation_rule: VALORIZADO_PESOS = ROUND(MedidaHoraria * CMG_PESO_KWH, 0)
+fields:
+- name: Hora_Mensual
+  required: true
+  unit: null
+  semantic: Correlativo horario operacional del periodo.
+  canonical_name: intervalo_operacional
+- name: tipo1
+  required: true
+  unit: null
+  semantic: Tipo historico del registro; R identifica retiro regulado.
+  canonical_name: null
+- name: MedidaHoraria
+  required: true
+  unit: kWh
+  semantic: Energia integral del intervalo horario.
+  canonical_name: energia_intervalo_kwh
+- name: CMG_PESO_KWH
+  required: true
+  unit: CLP/kWh
+  semantic: Costo marginal horario utilizado en la valorizacion historica.
+  canonical_name: cmg_intervalo_clp_kwh
+- name: VALORIZADO_PESOS
+  required: true
+  unit: CLP
+  semantic: Valor historico almacenado a peso entero; debe preservarse como fuente.
+  canonical_name: valor_intervalo_clp
+- name: clave
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+- name: clave_LT
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+- name: descripcion
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+- name: MedidaHoraria2
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+- name: nombre_barra
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+- name: nro_lt
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+- name: nro_med
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+- name: pnudo
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+- name: propietario
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+- name: Zona
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+key_roles:
+  temporal:
+  - Hora_Mensual
+provenance:
+  status: confirmed
+  phases:
+  - 6
+  observed_periods:
+  - '202406'
+  evidence:
+  - access_discovery_202406.json
+  - valuation_diagnostic_202406.json
+  - phase6_gate.json
+  evidence_package_sha256: ecd15dec99d4380de6880b822bb71f302e263bdbd2e19a90c753f301532f4704
+  observed_source_field_count: 15
+compatibility: {}
