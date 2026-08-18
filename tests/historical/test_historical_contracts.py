@@ -41,7 +41,6 @@ def _find_regime(node: Any, regime_id: str) -> dict[str, Any] | None:
                 return found
     return None
 
-
 def test_registry_contains_only_expected_phase7_contracts(
     registry: HistoricalContractRegistry,
 ) -> None:
@@ -52,7 +51,6 @@ def test_registry_contains_only_expected_phase7_contracts(
         "pre_plabacom_hourly_balance_v1",
         "pre_plabacom_hourly_cmg_v1",
     }
-
 
 def test_canonical_contract_is_resolution_neutral(
     registry: HistoricalContractRegistry,
@@ -72,7 +70,6 @@ def test_canonical_contract_is_resolution_neutral(
         "periodo",
         "intervalo_operacional",
     )
-
 
 def test_plabacom_15m_backward_compatibility_is_explicit(
     registry: HistoricalContractRegistry,
@@ -122,11 +119,13 @@ def test_required_fields_validate_and_extra_raw_columns_are_allowed(
     contract_id: str,
 ) -> None:
     contract = registry.get(contract_id)
-    columns = [*contract.required_field_names, "__UNCONSUMED_CONFIRMED_OR_FUTURE_RAW_COLUMN__"]
+    columns = [
+        *contract.required_field_names,
+        "__UNCONSUMED_CONFIRMED_OR_FUTURE_RAW_COLUMN__",
+    ]
     report = contract.validate_columns(columns)
     assert report.ok
     assert report.unknown_fields == ()
-
 
 def test_optional_fields_are_not_required(
     registry: HistoricalContractRegistry,
@@ -135,7 +134,6 @@ def test_optional_fields_are_not_required(
     assert "MedidaHoraria2" in contract.optional_field_names
     report = contract.validate_columns(list(contract.required_field_names))
     assert report.ok
-
 
 def test_units_are_explicit_for_economic_fields(
     registry: HistoricalContractRegistry,
@@ -147,7 +145,6 @@ def test_units_are_explicit_for_economic_fields(
     assert units["cmg_intervalo_clp_kwh"] == "CLP/kWh"
     assert units["valor_intervalo_clp"] == "CLP"
 
-
 def test_hourly_valuation_rule_is_versioned(
     registry: HistoricalContractRegistry,
 ) -> None:
@@ -155,7 +152,6 @@ def test_hourly_valuation_rule_is_versioned(
     assert contract.valuation_rule == (
         "VALORIZADO_PESOS = ROUND(MedidaHoraria * CMG_PESO_KWH, 0)"
     )
-
 
 def test_source_contract_mappings_target_only_canonical_fields(
     registry: HistoricalContractRegistry,
@@ -169,7 +165,6 @@ def test_source_contract_mappings_target_only_canonical_fields(
             continue
         assert set(contract.canonical_mapping.values()) <= canonical_names
 
-
 def test_contract_resolutions_match_regime_registry(
     registry: HistoricalContractRegistry,
 ) -> None:
@@ -182,7 +177,6 @@ def test_contract_resolutions_match_regime_registry(
         assert regime is not None, contract.regime_id
         assert int(regime["resolution_minutes"]) == contract.resolution_minutes
 
-
 def test_historical_regimes_remain_discovery(
     registry: HistoricalContractRegistry,
 ) -> None:
@@ -191,7 +185,6 @@ def test_historical_regimes_remain_discovery(
         regime = _find_regime(regimes, regime_id)
         assert regime is not None
         assert regime["status"] == "discovery"
-
 
 def test_contracts_do_not_duplicate_regime_date_boundaries() -> None:
     forbidden_keys = {
@@ -215,7 +208,6 @@ def test_contracts_do_not_duplicate_regime_date_boundaries() -> None:
     for path in SCHEMA_DIR.glob("*.yml"):
         walk(_load_yaml(path))
 
-
 def test_every_contract_has_traceable_provenance(
     registry: HistoricalContractRegistry,
 ) -> None:
@@ -227,12 +219,60 @@ def test_every_contract_has_traceable_provenance(
         assert len(digest) == 64
         int(digest, 16)
 
-
 def test_no_placeholder_hashes_remain_in_versioned_schemas() -> None:
     for path in SCHEMA_DIR.glob("*.yml"):
         text = path.read_text(encoding="utf-8")
         assert "__PHASE5_SHA256__" not in text
         assert "__PHASE6_SHA256__" not in text
+
+def test_pre15_cmg_contract_accepts_confirmed_legacy_aliases(
+    registry: HistoricalContractRegistry,
+) -> None:
+    contract = registry.get("pre_plabacom_15m_cmg_v1")
+    local_field = next(
+        field
+        for field in contract.fields
+        if field.name == "CMG[CLP/KWh]"
+    )
+    foreign_field = next(
+        field
+        for field in contract.fields
+        if field.name == "CMG[USD/MWh]"
+    )
+
+    assert local_field.aliases == ("CMg[$/KWh]",)
+    assert foreign_field.aliases == ("CMg[mills/kWh]",)
+
+    legacy_columns = [
+        "FECHA",
+        "HORA",
+        "MINUTO",
+        "BARRA",
+        "CMg[mills/kWh]",
+        "CMg[$/KWh]",
+        "USD",
+    ]
+    report = contract.validate_columns(legacy_columns)
+    assert report.ok
+
+    resolved = contract.resolve_columns(
+        legacy_columns,
+        required_only=True,
+    )
+    assert resolved["CMG[CLP/KWh]"] == "CMg[$/KWh]"
+    assert resolved["BARRA"] == "BARRA"
+
+def test_pre15_cmg_contract_rejects_ambiguous_physical_aliases(
+    registry: HistoricalContractRegistry,
+) -> None:
+    contract = registry.get("pre_plabacom_15m_cmg_v1")
+    columns = [
+        *contract.required_field_names,
+        "CMg[$/KWh]",
+    ]
+    report = contract.validate_columns(columns)
+    assert not report.ok
+    assert report.ambiguous_fields
 
 
 def test_unknown_contract_is_rejected(
