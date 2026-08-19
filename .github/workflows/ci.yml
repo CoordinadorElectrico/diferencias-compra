@@ -67,6 +67,7 @@ jobs:
           src/diferencias_compra/historical
           tests/historical
           tests/contracts/test_cli_historical_contract.py
+          tests/contracts/test_cli_historical_calculation_contract.py
 
       - name: Ejecutar suite publica
         run: python -m pytest tests -q -m "not private_regression"

@@ -1,0 +1,61 @@
+schema_version: 1
+comparison_policy_id: pre_plabacom_15m_official_reference_v1
+regime_id: pre_plabacom_15m_v1
+default_policy: strict_official_reference
+canonicalization:
+  zone_prefixes:
+    - "SISTEMA "
+  distributor_aliases:
+    CGE DISTRIBUCION: CGED
+    EMELECTRIC: CGED_EX_EMELECTRIC
+    EMETAL: CGED_EX_EMETAL
+    ENELSA: CONAFE_EX_ENELSA
+    LUZ OSORNO: LUZOSORNO
+    ELECDA SING: ELECDA
+period_policies:
+  "202502":
+    policy: bounded_legacy_variance
+    reference_quality: official_with_bounded_legacy_variance
+    variance_id: pre15-202502-bounded-purchase-valuation-v1
+    official_sha256: "42f96c6bc7bd2393ffdc708064d6dea88f407822432afec521e6bd30b8d0215d"
+    expected_operational_intervals: 2688
+    expected_hour_25_intervals: 0
+    strict_metrics:
+      - Fisico_Pto_Retiro [kWh]
+      - Valorizado_Pto_Retiro [$]
+      - Fisico_Pto_Compra [kWh]
+    bounded_metrics:
+      - Valorizado_Pto_Compra [$]
+      - Diferencia_Mensual [$]
+    max_abs_delta_primary_clp: 10000.0
+    max_abs_delta_secondary_clp: 10000.0
+    max_affected_keys_primary: 200
+    max_affected_keys_secondary: 100
+    require_inverse_delta_signature: true
+    description: >-
+      La referencia PowerPivot de febrero de 2025 concilia exactamente en
+      llaves y magnitudes físicas, pero conserva una variación monetaria
+      residual y no material en la valorización del punto de compra. La
+      aceptación está limitada al archivo oficial autorizado, a las métricas
+      monetarias declaradas y a límites cerrados por llave y cantidad de
+      llaves afectadas.
+  "202504":
+    policy: known_defective_official_reference
+    reference_quality: known_defective
+    defect_id: pre15-202504-powerpivot-hour25-filter-v1
+    official_sha256: "92f9e351d733b70e97767e4eec6368bdfc8ec85470dd71693ae03c4c481baf79"
+    expected_operational_intervals: 2884
+    expected_hour_25_intervals: 4
+    strict_metrics:
+      - Fisico_Pto_Retiro [kWh]
+      - Valorizado_Pto_Retiro [$]
+      - Fisico_Pto_Compra [kWh]
+    affected_metrics:
+      - Valorizado_Pto_Compra [$]
+      - Diferencia_Mensual [$]
+    description: >-
+      La consulta histórica de CMg eliminó HORA=25 antes de cargar PowerPivot.
+      CMG[Cuarto de Hora] se reconstruyó con 96 intervalos civiles por día y
+      quedó limitado a 2880, mientras COMBINADA conservó 2884 intervalos. La
+      referencia oficial se conserva como evidencia de un defecto conocido;
+      el cálculo recalculado preserva los 2884 intervalos operacionales.
