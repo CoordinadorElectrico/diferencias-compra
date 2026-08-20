@@ -4,7 +4,7 @@ pipeline_id: pre_plabacom_15m_calculation_v1
 regime_id: pre_plabacom_15m_v1
 adapter_id: pre_plabacom_15m_adapter_v1
 resolution_minutes: 15
-status: evidence_pending
+status: evidence_validated
 description: >-
   Metodología de Diferencias por Compra para fuentes PRE-PLABACOM de
   15 minutos. Reutiliza componentes económicos silver/gold mediante un
@@ -42,7 +42,9 @@ comparison:
   relative_tolerance: 1.0e-10
 baseline:
   candidate_reference: pre15-202504-recalculated-v1
-  reference: null
+  reference: pre15-202504-recalculated-v1
   reference_period: "202504"
   source_reference: pre15-202504-official-known-defective-v1
-  status: pending_recalculated_baseline
+  status: frozen
+  evidence_package_sha256: a09e4fecd299df4f727c5a31166b92e800dff7ead33d6af0da4f513a873cf5e1
+  evidence_periods: ["202504", "202502"]

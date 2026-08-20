@@ -68,9 +68,10 @@ jobs:
           tests/historical
           tests/contracts/test_cli_historical_contract.py
           tests/contracts/test_cli_historical_calculation_contract.py
+          tests/regression/historical/pre15
 
       - name: Ejecutar suite publica
-        run: python -m pytest tests -q -m "not private_regression"
+        run: python -m pytest tests -q -m "not private_regression and not private_historical_regression"
 
       - name: Smoke test CLI
         run: difcompra --help

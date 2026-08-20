@@ -58,8 +58,12 @@ def test_methodology_does_not_reuse_plabacom_baseline() -> None:
     assert baseline["candidate_reference"] == (
         PRE15_RECALCULATED_BASELINE_CANDIDATE
     )
-    assert baseline["reference"] is None
-    assert baseline["status"] == "pending_recalculated_baseline"
+    assert baseline["reference"] == (
+        PRE15_RECALCULATED_BASELINE_CANDIDATE
+    )
+    assert baseline["status"] == "frozen"
+    assert len(baseline["evidence_package_sha256"]) == 64
+    assert baseline["evidence_periods"] == ["202504", "202502"]
     assert baseline["source_reference"] == (
         "pre15-202504-official-known-defective-v1"
     )
