@@ -9,6 +9,9 @@ from rich.table import Table
 
 from diferencias_compra.execution.models import RegimeError
 from diferencias_compra.historical.adapters.cli import register_pre_plabacom_15m_command
+from diferencias_compra.historical.calculation.cli import (
+    register_pre_plabacom_15m_calculation_command,
+)
 from diferencias_compra.historical.catalog import HistoricalDiscoveryError
 from diferencias_compra.historical.discovery import (
     SchemaComparisonError,
@@ -22,8 +25,8 @@ from diferencias_compra.historical.fingerprint import DEFAULT_MAX_SCAN_ROWS
 historical_app = typer.Typer(
     name="historico",
     help=(
-        "Herramientas no invasivas para inventariar y comparar antecedentes "
-        "históricos. No calculan Diferencias por Compra ni habilitan regímenes."
+        "Herramientas para descubrir, normalizar y calcular regímenes históricos "
+        "de forma aislada. No habilitan regímenes en el dispatcher general."
     ),
     no_args_is_help=True,
 )
@@ -291,3 +294,5 @@ def comparar_schemas(
 
 
 register_pre_plabacom_15m_command(historical_app)
+
+register_pre_plabacom_15m_calculation_command(historical_app)

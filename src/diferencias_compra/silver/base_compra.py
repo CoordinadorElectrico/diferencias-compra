@@ -11,7 +11,6 @@ import polars as pl
 from diferencias_compra.config import ConfigError, ProjectConfig, load_project_config
 from diferencias_compra.io.paths import ensure_dir, human_size, make_run_id
 
-
 BALANCE_MAPEADO_REQUIRED_COLUMNS = [
     "periodo",
     "anio",
@@ -75,6 +74,15 @@ CMG_REQUIRED_COLUMNS = [
     "cmg_clp_kwh",
 ]
 
+CMG_COVERAGE_STRICT_ALL_SOURCE_BARS = "strict_all_source_bars"
+CMG_COVERAGE_REQUIRED_CALCULATION_KEYS = "required_calculation_keys"
+CMG_COVERAGE_POLICIES = frozenset(
+    {
+        CMG_COVERAGE_STRICT_ALL_SOURCE_BARS,
+        CMG_COVERAGE_REQUIRED_CALCULATION_KEYS,
+    }
+)
+
 
 @dataclass(frozen=True)
 class SilverCheck:
@@ -132,7 +140,15 @@ class SilverBaseCompraBuilder:
         periodo: str,
         root: Path | None = None,
         overwrite: bool = False,
+        cmg_coverage_policy: str = CMG_COVERAGE_STRICT_ALL_SOURCE_BARS,
     ) -> None:
+        if cmg_coverage_policy not in CMG_COVERAGE_POLICIES:
+            raise ValueError(
+                "Política de cobertura CMg inválida: "
+                f"{cmg_coverage_policy!r}. Permitidas: "
+                f"{sorted(CMG_COVERAGE_POLICIES)}"
+            )
+
         self.cfg: ProjectConfig = load_project_config(periodo=periodo, root=root)
 
         self.periodo = self.cfg.periodo
@@ -141,6 +157,7 @@ class SilverBaseCompraBuilder:
         self.semestre = self._resolve_semestre()
         self.root = self.cfg.root
         self.overwrite = overwrite
+        self.cmg_coverage_policy = cmg_coverage_policy
         self.calendar_period = dict(self.cfg.calendar_period or {})
 
         self.checks: list[SilverCheck] = []
@@ -508,6 +525,8 @@ class SilverBaseCompraBuilder:
         lf: pl.LazyFrame,
         severity: str = "critical",
     ) -> int:
+        failure_status = "fail" if severity == "critical" else "warn"
+        success_severity = severity if severity == "critical" else "info"
         expected_quarters = self.expected_quarters()
         summary = self._quarter_summary_from_lazyframe(lf)
         actual_quarters = int(summary.get("cuartos_hora_distintos") or 0)
@@ -520,8 +539,8 @@ class SilverBaseCompraBuilder:
         if has_global_gaps:
             self.add_check(
                 name=f"{check_prefix}.cobertura_temporal_global",
-                severity="critical",
-                status="fail",
+                severity=severity,
+                status=failure_status,
                 message="La secuencia global de Cuarto de Hora no es correlativa desde 1.",
                 details={
                     "found": summary,
@@ -535,7 +554,7 @@ class SilverBaseCompraBuilder:
         else:
             self.add_check(
                 name=f"{check_prefix}.cobertura_temporal_global",
-                severity=severity,
+                severity=success_severity,
                 status="ok",
                 message="Secuencia global de Cuarto de Hora correlativa.",
                 details={
@@ -547,8 +566,8 @@ class SilverBaseCompraBuilder:
         if actual_quarters != expected_quarters:
             self.add_check(
                 name=f"{check_prefix}.cantidad_cuartos_hora_mes",
-                severity="critical",
-                status="fail",
+                severity=severity,
+                status=failure_status,
                 message=(
                     "La cantidad de cuartos de hora no coincide con el calendario "
                     "operacional configurado."
@@ -562,7 +581,7 @@ class SilverBaseCompraBuilder:
         else:
             self.add_check(
                 name=f"{check_prefix}.cantidad_cuartos_hora_mes",
-                severity=severity,
+                severity=success_severity,
                 status="ok",
                 message="Cantidad de cuartos de hora válida según calendario operacional.",
                 details={
@@ -1318,6 +1337,15 @@ class SilverBaseCompraBuilder:
             )
 
     def validate_cmg_content(self, cmg_path: Path) -> None:
+        source_coverage_severity = (
+            "critical"
+            if self.cmg_coverage_policy == CMG_COVERAGE_STRICT_ALL_SOURCE_BARS
+            else "warning"
+        )
+        source_coverage_failure_status = (
+            "fail" if source_coverage_severity == "critical" else "warn"
+        )
+
         lf = pl.scan_parquet(cmg_path).with_columns(
             [
                 pl.col("periodo").cast(pl.Utf8, strict=False).alias("periodo"),
@@ -1396,7 +1424,7 @@ class SilverBaseCompraBuilder:
         self._add_quarter_coverage_check(
             check_prefix="cmg",
             lf=lf,
-            severity="critical",
+            severity=source_coverage_severity,
         )
 
         for field, message in {
@@ -1466,9 +1494,11 @@ class SilverBaseCompraBuilder:
         if coverage_by_bar.height > 0:
             self.add_check(
                 name="cmg.cobertura_por_barra",
-                severity="critical",
-                status="fail",
-                message="Existen barras CMg sin cobertura completa de cuartos de hora.",
+                severity=source_coverage_severity,
+                status=source_coverage_failure_status,
+                message=(
+                    "Existen barras CMg sin cobertura completa de cuartos de hora."
+                ),
                 details={
                     "expected_quarters_per_bar": expected_quarters,
                     "examples": coverage_by_bar.to_dicts(),
@@ -2198,11 +2228,13 @@ def build_silver_base_compra(
     periodo: str,
     root: Path | None = None,
     overwrite: bool = False,
+    cmg_coverage_policy: str = CMG_COVERAGE_STRICT_ALL_SOURCE_BARS,
 ) -> dict[str, Any]:
     builder = SilverBaseCompraBuilder(
         periodo=periodo,
         root=root,
         overwrite=overwrite,
+        cmg_coverage_policy=cmg_coverage_policy,
     )
     return builder.run()
 
