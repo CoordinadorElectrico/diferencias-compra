@@ -49,4 +49,5 @@ warn_unused_configs = true
 markers = [
     "private_regression: regresión productiva PLABACOM que requiere outputs y datos corporativos locales",
     "private_historical_regression: regresión PRE-PLABACOM histórica que requiere evidencia corporativa externa congelada",
+    "private_hourly_temporal_regression: regresión temporal horaria que requiere evidencia Access externa congelada",
 ]
