@@ -1,0 +1,64 @@
+schema_version: 1
+contract_id: canonical_hourly_balance_v1
+kind: canonical
+role: hourly_balance
+regime_id: null
+resolution_minutes: 60
+exhaustive_source_schema: false
+column_matching: exact
+fields:
+  - name: periodo
+    required: true
+    unit: null
+    semantic: Periodo operacional YYYYMM.
+    canonical_name: periodo
+  - name: intervalo_ordinal
+    required: true
+    unit: null
+    semantic: Correlativo operacional horario dentro del periodo.
+    canonical_name: intervalo_ordinal
+  - name: resolution_minutes
+    required: true
+    unit: min
+    semantic: Resolucion autentica de 60 minutos.
+    canonical_name: resolution_minutes
+  - name: energia_intervalo_kwh
+    required: true
+    unit: kWh
+    semantic: Energia integral correspondiente a la hora operacional.
+    canonical_name: energia_intervalo_kwh
+  - name: cmg_retiro_clp_kwh
+    required: true
+    unit: CLP/kWh
+    semantic: Costo marginal de retiro preservado desde el balance fuente.
+    canonical_name: cmg_retiro_clp_kwh
+  - name: valor_intervalo_clp
+    required: true
+    unit: CLP
+    semantic: Valorizacion de retiro preservada desde el balance fuente.
+    canonical_name: valor_intervalo_clp
+  - name: source_dimensions
+    required: true
+    unit: null
+    semantic: Dimensiones observadas en el schema Access y conservadas con su campo fisico de origen.
+    canonical_name: source_dimensions
+key_roles:
+  temporal:
+    - periodo
+    - intervalo_ordinal
+provenance:
+  status: confirmed_architecture
+  phases:
+    - 6
+    - 7
+    - 10
+  evidence:
+    - access_discovery_202406.json
+    - valuation_diagnostic_202406.json
+    - phase6_gate.json
+  evidence_package_sha256: "ecd15dec99d4380de6880b822bb71f302e263bdbd2e19a90c753f301532f4704"
+compatibility:
+  source_contract: pre_plabacom_hourly_balance_v1
+  energy_field: MedidaHoraria
+  retirement_cmg_field: CMG_PESO_KWH
+  source_value_field: VALORIZADO_PESOS
