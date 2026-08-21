@@ -45,6 +45,9 @@ def test_registry_contains_only_expected_phase7_contracts(
     registry: HistoricalContractRegistry,
 ) -> None:
     assert {contract.contract_id for contract in registry.all()} == {
+        "canonical_hourly_balance_v1",
+        "canonical_hourly_cmg_lookup_v1",
+        "canonical_hourly_temporal_grid_v1",
         "canonical_interval_v1",
         "pre_plabacom_15m_balance_v1",
         "pre_plabacom_15m_cmg_v1",
@@ -70,6 +73,46 @@ def test_canonical_contract_is_resolution_neutral(
         "periodo",
         "intervalo_operacional",
     )
+
+
+
+def test_canonical_hourly_contracts_separate_balance_and_cmg_roles(
+    registry: HistoricalContractRegistry,
+) -> None:
+    balance = registry.get("canonical_hourly_balance_v1")
+    cmg = registry.get("canonical_hourly_cmg_lookup_v1")
+    temporal = registry.get("canonical_hourly_temporal_grid_v1")
+
+    balance_fields = {field.name for field in balance.fields}
+    cmg_fields = {field.name for field in cmg.fields}
+
+    assert temporal.resolution_minutes == 60
+    assert balance.resolution_minutes == 60
+    assert cmg.resolution_minutes == 60
+    assert "energia_intervalo_kwh" in balance_fields
+    assert "valor_intervalo_clp" in balance_fields
+    assert "energia_intervalo_kwh" not in cmg_fields
+    assert "valor_intervalo_clp" not in cmg_fields
+    assert cmg.key_roles["lookup"] == (
+        "periodo",
+        "intervalo_ordinal",
+        "lookup_dimensions",
+    )
+
+
+def test_canonical_hourly_cmg_lookup_declares_only_observed_dimensions(
+    registry: HistoricalContractRegistry,
+) -> None:
+    contract = registry.get("canonical_hourly_cmg_lookup_v1")
+    assert contract.compatibility["allowed_observed_lookup_fields"] == [
+        "nombre_barra"
+    ]
+    assert contract.compatibility["forbidden_artificial_fields"] == [
+        "energia_intervalo_kwh",
+        "valor_intervalo_clp",
+        "cmg_retiro_clp_kwh",
+    ]
+
 
 def test_plabacom_15m_backward_compatibility_is_explicit(
     registry: HistoricalContractRegistry,
