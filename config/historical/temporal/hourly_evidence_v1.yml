@@ -1,0 +1,37 @@
+schema_version: 1
+evidence_id: hourly_temporal_evidence_v1
+resolution_minutes: 60
+software_commit: 7afc699f3215400159708f1de28e8c0d35708897
+evidence_semantic_sha256: 81e32d4c86771c33b5c1681a29d8991980710e423b5078ac71ba74ab4209950f
+evidence_package_sha256: 5809db84e8afeadfaa6cc46c00c7dc156dff1a3c7de57e895b342df3af94703c
+cases:
+- event_kind: clock_back
+  hour_25_count: 1
+  interval_count: 721
+  omitted_civil_key_count: 0
+  period: '202404'
+  repeated_civil_key_count: 0
+  source_set_sha256: da795ec332011167ea3918b7d586880eeae7ba33b61e24e16a7d8afa36092a26
+  zero_placeholder_count: 0
+  zero_placeholder_ordinals: []
+- event_kind: clock_forward
+  hour_25_count: 0
+  interval_count: 720
+  omitted_civil_key_count: 0
+  period: '202309'
+  repeated_civil_key_count: 0
+  source_set_sha256: ff88a113eb58e174d5a27993131a8a93107e00795995f4039e43038f82168f18
+  zero_placeholder_count: 1
+  zero_placeholder_ordinals:
+  - 49
+- event_kind: normal
+  hour_25_count: 0
+  interval_count: 720
+  omitted_civil_key_count: 0
+  period: '202406'
+  repeated_civil_key_count: 0
+  source_set_sha256: b8e1df218af2ca6de8be0ae1aac8a605aa303f556d96ec23468f49564042fed3
+  zero_placeholder_count: 0
+  zero_placeholder_ordinals: []
+private_evidence: true
+source_files_in_git: false
