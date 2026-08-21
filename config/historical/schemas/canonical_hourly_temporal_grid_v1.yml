@@ -56,3 +56,5 @@ compatibility:
   civil_time_is_auxiliary: true
   no_calendar_boundaries: true
   no_resampling: true
+  clock_forward_representation: full_operational_grid_with_zero_placeholder
+  clock_forward_placeholder_preserves_ordinal: true

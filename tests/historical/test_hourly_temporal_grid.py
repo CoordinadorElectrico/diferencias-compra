@@ -46,6 +46,7 @@ def _evidence(
     repeated: int = 0,
     hour_25: int = 0,
     omitted: tuple[str, ...] = (),
+    zero_placeholders: tuple[int, ...] = (),
     energy_sum: float | None = None,
 ) -> HourlyTemporalEvidence:
     return HourlyTemporalEvidence(
@@ -59,6 +60,7 @@ def _evidence(
         expected_repeated_civil_key_count=repeated,
         expected_hour_25_count=hour_25,
         expected_omitted_civil_keys=omitted,
+        expected_zero_placeholder_ordinals=zero_placeholders,
         expected_energy_sum_kwh=energy_sum,
     )
 
@@ -128,21 +130,22 @@ def test_clock_back_can_preserve_an_observed_repeated_civil_key() -> None:
     assert report.repeated_civil_key_count == 1
 
 
-def test_clock_forward_preserves_observed_omission_without_filling() -> None:
-    omitted = "D03-H01"
-    intervals = tuple(
-        interval
-        for interval in _normal_intervals(periodo="202309", count=720)
-        if interval.civil_timestamp_key != omitted
-    )
-    intervals = tuple(
-        HourlyTemporalInterval(
-            key=HourlyTemporalKey("202309", ordinal),
-            civil_day_key=interval.civil_day_key,
-            civil_hour=interval.civil_hour,
-            civil_timestamp_key=interval.civil_timestamp_key,
+def test_clock_forward_preserves_zero_placeholder_without_removing_hour() -> None:
+    intervals = _normal_intervals(periodo="202309", count=720)
+    placeholder = 49
+    balance_records = tuple(
+        CanonicalHourlyBalanceRecord(
+            temporal_key=interval.key,
+            energia_intervalo_kwh=0.0 if interval.key.intervalo_ordinal == placeholder else 1.0,
+            cmg_retiro_clp_kwh=0.0 if interval.key.intervalo_ordinal == placeholder else 10.0,
+            valor_intervalo_clp=0.0 if interval.key.intervalo_ordinal == placeholder else 10.0,
         )
-        for ordinal, interval in enumerate(intervals, start=1)
+        for interval in intervals
+    )
+    cmg_records = _cmg_partition(
+        intervals,
+        bar="BARRA_A",
+        zero_ordinals=frozenset({placeholder}),
     )
 
     report = HourlyTemporalGridPolicy().validate(
@@ -150,15 +153,18 @@ def test_clock_forward_preserves_observed_omission_without_filling() -> None:
         evidence=_evidence(
             periodo="202309",
             event_kind=HourlyClockEvent.CLOCK_FORWARD,
-            count=719,
-            omitted=(omitted,),
+            count=720,
+            zero_placeholders=(placeholder,),
         ),
+        balance_records=balance_records,
+        cmg_records=cmg_records,
+        allowed_lookup_source_fields=frozenset({"nombre_barra"}),
     )
 
-    assert report.interval_count == 719
-    assert report.omitted_civil_key_count == 1
-    assert report.input_record_count == report.output_record_count == 719
-
+    assert report.interval_count == 720
+    assert report.omitted_civil_key_count == 0
+    assert report.zero_placeholder_count == 1
+    assert report.input_record_count == report.output_record_count == 720
 
 def test_hourly_key_rejects_zero_ordinal() -> None:
     with pytest.raises(HourlyTemporalError, match="comenzar en 1"):
@@ -252,20 +258,50 @@ def test_repeated_hour_count_must_match_real_evidence() -> None:
         )
 
 
-def test_omitted_hour_must_remain_absent() -> None:
+def test_clock_forward_rejects_removed_interval_representation() -> None:
     intervals = _normal_intervals(periodo="202309", count=719)
 
-    with pytest.raises(HourlyTemporalError, match="declara omitidas"):
+    with pytest.raises(HourlyTemporalError, match="placeholder cero"):
         HourlyTemporalGridPolicy().validate(
             intervals,
             evidence=_evidence(
                 periodo="202309",
                 event_kind=HourlyClockEvent.CLOCK_FORWARD,
                 count=719,
-                omitted=("D01-H01",),
             ),
         )
 
+
+def test_clock_forward_placeholder_must_be_zero() -> None:
+    intervals = _normal_intervals(periodo="202309", count=2)
+    balance_records = tuple(
+        CanonicalHourlyBalanceRecord(
+            temporal_key=interval.key,
+            energia_intervalo_kwh=1.0,
+            cmg_retiro_clp_kwh=1.0,
+            valor_intervalo_clp=1.0,
+        )
+        for interval in intervals
+    )
+    cmg_records = _cmg_partition(
+        intervals,
+        bar="BARRA_A",
+        zero_ordinals=frozenset({1}),
+    )
+
+    with pytest.raises(HourlyTemporalError, match="debe conservar energía"):
+        HourlyTemporalGridPolicy().validate(
+            intervals,
+            evidence=_evidence(
+                periodo="202309",
+                event_kind=HourlyClockEvent.CLOCK_FORWARD,
+                count=2,
+                zero_placeholders=(1,),
+            ),
+            balance_records=balance_records,
+            cmg_records=cmg_records,
+            allowed_lookup_source_fields=frozenset({"nombre_barra"}),
+        )
 
 def test_balance_coverage_and_energy_are_preserved() -> None:
     intervals = _normal_intervals(count=3)
@@ -342,6 +378,7 @@ def _cmg_partition(
     *,
     bar: str,
     source_field: str = "nombre_barra",
+    zero_ordinals: frozenset[int] = frozenset(),
 ) -> tuple[CanonicalHourlyCmgLookupRecord, ...]:
     dimension = HourlySourceDimension(
         name="barra_cmg",
@@ -351,7 +388,11 @@ def _cmg_partition(
     return tuple(
         CanonicalHourlyCmgLookupRecord(
             temporal_key=interval.key,
-            cmg_clp_kwh=20.0,
+            cmg_clp_kwh=(
+                0.0
+                if interval.key.intervalo_ordinal in zero_ordinals
+                else 20.0
+            ),
             lookup_dimensions=(dimension,),
         )
         for interval in intervals

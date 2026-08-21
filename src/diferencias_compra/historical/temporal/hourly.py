@@ -121,6 +121,7 @@ class HourlyTemporalGridPolicy:
             intervals
         )
         omitted = tuple(evidence.expected_omitted_civil_keys)
+        zero_placeholders = tuple(evidence.expected_zero_placeholder_ordinals)
         observed_omitted = tuple(
             key for key in omitted if key not in observed_civil_keys
         )
@@ -153,20 +154,22 @@ class HourlyTemporalGridPolicy:
             repeated_count=repeated_count,
             hour_25_count=hour_25_count,
             omitted_count=len(omitted),
+            zero_placeholder_count=len(zero_placeholders),
         )
         checks.append(
             HourlyTemporalCheck(
                 name="temporal.calendario_civil",
                 status="PASS",
                 message=(
-                    "La evidencia de hora repetida u omitida se preserva sin "
-                    "convertirse en llave económica."
+                    "La evidencia civil y los placeholders operacionales se "
+                    "preservan sin convertirse en llave económica."
                 ),
                 details={
                     "event_kind": evidence.event_kind.value,
                     "repeated_civil_key_count": repeated_count,
                     "hour_25_count": hour_25_count,
                     "omitted_civil_keys": list(omitted),
+                    "zero_placeholder_ordinals": list(zero_placeholders),
                 },
             )
         )
@@ -198,6 +201,23 @@ class HourlyTemporalGridPolicy:
             grid_keys=grid_keys,
             allowed_lookup_source_fields=allowed_lookup_source_fields,
         )
+        self._validate_zero_placeholders(
+            balance_records=balance_records,
+            cmg_records=cmg_records,
+            evidence=evidence,
+        )
+        if zero_placeholders:
+            checks.append(
+                HourlyTemporalCheck(
+                    name="temporal.clock_forward_placeholder",
+                    status="PASS",
+                    message=(
+                        "El adelanto de reloj conserva el ordinal observado "
+                        "como placeholder económico cero."
+                    ),
+                    details={"ordinals": list(zero_placeholders)},
+                )
+            )
         if cmg_records:
             checks.append(
                 HourlyTemporalCheck(
@@ -240,6 +260,7 @@ class HourlyTemporalGridPolicy:
             repeated_civil_key_count=repeated_count,
             hour_25_count=hour_25_count,
             omitted_civil_key_count=len(omitted),
+            zero_placeholder_count=len(zero_placeholders),
             balance_record_count=len(balance_records),
             cmg_record_count=len(cmg_records),
             cmg_partition_count=cmg_partition_count,
@@ -278,11 +299,12 @@ class HourlyTemporalGridPolicy:
         repeated_count: int,
         hour_25_count: int,
         omitted_count: int,
+        zero_placeholder_count: int,
     ) -> None:
         if evidence.event_kind is HourlyClockEvent.NORMAL:
-            if repeated_count or hour_25_count or omitted_count:
+            if repeated_count or hour_25_count or omitted_count or zero_placeholder_count:
                 raise HourlyTemporalError(
-                    "Un mes normal no puede declarar repeticiones, Hora=25 u omisiones."
+                    "Un mes normal no puede declarar eventos DST ni placeholders."
                 )
             return
         if evidence.event_kind is HourlyClockEvent.CLOCK_BACK:
@@ -295,12 +317,21 @@ class HourlyTemporalGridPolicy:
                 raise HourlyTemporalError(
                     "El retraso de reloj no puede declararse como omisión civil."
                 )
+            if zero_placeholder_count:
+                raise HourlyTemporalError(
+                    "El retraso de reloj no usa placeholders de adelanto."
+                )
             return
         if evidence.event_kind is HourlyClockEvent.CLOCK_FORWARD:
-            if omitted_count == 0:
+            if omitted_count:
                 raise HourlyTemporalError(
-                    "El adelanto de reloj requiere al menos una clave civil omitida "
-                    "respaldada por evidencia."
+                    "El régimen horario histórico no elimina el ordinal del adelanto; "
+                    "lo conserva como placeholder cero."
+                )
+            if zero_placeholder_count == 0:
+                raise HourlyTemporalError(
+                    "El adelanto de reloj requiere al menos un placeholder cero "
+                    "respaldado por evidencia."
                 )
             if repeated_count or hour_25_count:
                 raise HourlyTemporalError(
@@ -348,6 +379,62 @@ class HourlyTemporalGridPolicy:
                     f"esperada={evidence.expected_energy_sum_kwh}, delta={delta}."
                 )
         return energy_sum
+
+    @staticmethod
+    def _validate_zero_placeholders(
+        *,
+        balance_records: tuple[CanonicalHourlyBalanceRecord, ...],
+        cmg_records: tuple[CanonicalHourlyCmgLookupRecord, ...],
+        evidence: HourlyTemporalEvidence,
+    ) -> None:
+        ordinals = tuple(evidence.expected_zero_placeholder_ordinals)
+        if not ordinals:
+            return
+        if not balance_records or not cmg_records:
+            raise HourlyTemporalError(
+                "La evidencia de placeholder cero requiere balance y lookup CMg."
+            )
+
+        tolerance = 1e-12
+        for ordinal in ordinals:
+            balance_rows = [
+                record
+                for record in balance_records
+                if record.temporal_key.periodo == evidence.periodo
+                and record.temporal_key.intervalo_ordinal == ordinal
+            ]
+            if not balance_rows:
+                raise HourlyTemporalError(
+                    f"Falta balance para placeholder horario ordinal={ordinal}."
+                )
+            invalid_balance = [
+                record
+                for record in balance_rows
+                if abs(float(record.energia_intervalo_kwh)) > tolerance
+                or abs(float(record.cmg_retiro_clp_kwh)) > tolerance
+                or abs(float(record.valor_intervalo_clp)) > tolerance
+            ]
+            if invalid_balance:
+                raise HourlyTemporalError(
+                    "El placeholder de adelanto debe conservar energía, CMg de "
+                    f"retiro y valorización en cero; ordinal={ordinal}."
+                )
+
+            cmg_rows = [
+                record
+                for record in cmg_records
+                if record.temporal_key.periodo == evidence.periodo
+                and record.temporal_key.intervalo_ordinal == ordinal
+            ]
+            if not cmg_rows:
+                raise HourlyTemporalError(
+                    f"Falta lookup CMg para placeholder horario ordinal={ordinal}."
+                )
+            if any(abs(float(record.cmg_clp_kwh)) > tolerance for record in cmg_rows):
+                raise HourlyTemporalError(
+                    "El placeholder de adelanto debe conservar CMg de compra en "
+                    f"cero; ordinal={ordinal}."
+                )
 
     @staticmethod
     def _dimension_partition(

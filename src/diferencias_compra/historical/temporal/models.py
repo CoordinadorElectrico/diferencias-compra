@@ -129,6 +129,7 @@ class HourlyTemporalEvidence:
     expected_repeated_civil_key_count: int = 0
     expected_hour_25_count: int = 0
     expected_omitted_civil_keys: tuple[str, ...] = ()
+    expected_zero_placeholder_ordinals: tuple[int, ...] = ()
     expected_energy_sum_kwh: float | None = None
     energy_abs_tolerance_kwh: float = 0.01
 
@@ -171,6 +172,26 @@ class HourlyTemporalEvidence:
             raise HourlyTemporalError(
                 "expected_hour_25_count no puede ser negativo."
             )
+        placeholders = tuple(self.expected_zero_placeholder_ordinals)
+        if placeholders != tuple(sorted(placeholders)):
+            raise HourlyTemporalError(
+                "expected_zero_placeholder_ordinals debe estar ordenado."
+            )
+        if len(placeholders) != len(set(placeholders)):
+            raise HourlyTemporalError(
+                "expected_zero_placeholder_ordinals no admite duplicados."
+            )
+        invalid_placeholders = [
+            ordinal
+            for ordinal in placeholders
+            if ordinal < self.expected_first_ordinal
+            or ordinal > self.expected_last_ordinal
+        ]
+        if invalid_placeholders:
+            raise HourlyTemporalError(
+                "Placeholder horario fuera de la grilla esperada: "
+                f"{invalid_placeholders}."
+            )
         if self.energy_abs_tolerance_kwh < 0:
             raise HourlyTemporalError(
                 "energy_abs_tolerance_kwh no puede ser negativa."
@@ -204,6 +225,7 @@ class HourlyTemporalGridReport:
     repeated_civil_key_count: int
     hour_25_count: int
     omitted_civil_key_count: int
+    zero_placeholder_count: int
     balance_record_count: int
     cmg_record_count: int
     cmg_partition_count: int
