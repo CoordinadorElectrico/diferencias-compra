@@ -36,6 +36,9 @@ difcompra = "diferencias_compra.cli:app"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"diferencias_compra.historical.adapters" = ["resources/*.ps1"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

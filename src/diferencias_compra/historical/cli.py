@@ -8,7 +8,10 @@ from rich.console import Console
 from rich.table import Table
 
 from diferencias_compra.execution.models import RegimeError
-from diferencias_compra.historical.adapters.cli import register_pre_plabacom_15m_command
+from diferencias_compra.historical.adapters.cli import (
+    register_pre_plabacom_15m_command,
+    register_pre_plabacom_hourly_command,
+)
 from diferencias_compra.historical.calculation.cli import (
     register_pre_plabacom_15m_calculation_command,
 )
@@ -294,5 +297,6 @@ def comparar_schemas(
 
 
 register_pre_plabacom_15m_command(historical_app)
+register_pre_plabacom_hourly_command(historical_app)
 
 register_pre_plabacom_15m_calculation_command(historical_app)

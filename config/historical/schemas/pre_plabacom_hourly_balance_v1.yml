@@ -58,10 +58,9 @@ fields:
     en Fase 7.
   canonical_name: null
 - name: nombre_barra
-  required: false
+  required: true
   unit: null
-  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
-    en Fase 7.
+  semantic: Barra historica observada; codifica nombre y tension en el sufijo de tres digitos.
   canonical_name: null
 - name: nro_lt
   required: false
@@ -96,6 +95,8 @@ fields:
 key_roles:
   temporal:
   - Hora_Mensual
+  bar_identity:
+  - nombre_barra
 provenance:
   status: confirmed
   phases:
@@ -108,4 +109,6 @@ provenance:
   - phase6_gate.json
   evidence_package_sha256: ecd15dec99d4380de6880b822bb71f302e263bdbd2e19a90c753f301532f4704
   observed_source_field_count: 15
-compatibility: {}
+compatibility:
+  bar_identity: nombre_barra_suffix_voltage
+  pnudo_is_optional_evidence: true

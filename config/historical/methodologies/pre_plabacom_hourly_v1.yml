@@ -1,0 +1,39 @@
+schema_version: 1
+regime_id: pre_plabacom_hourly_v1
+adapter_id: pre_plabacom_hourly_adapter_v1
+pipeline_id: pre_plabacom_hourly_calculation_v1
+methodology_id: diferencias_compra_pre_plabacom_hourly_v1
+resolution_minutes: 60
+
+contracts:
+  source_balance: pre_plabacom_hourly_balance_v1
+  source_cmg: pre_plabacom_hourly_cmg_v1
+  canonical_grid: canonical_hourly_temporal_grid_v1
+  canonical_balance: canonical_hourly_balance_v1
+  canonical_cmg_lookup: canonical_hourly_cmg_lookup_v1
+
+policies:
+  temporal_identity: periodo_plus_hora_mensual
+  balance_bar_identity: nombre_barra_suffix_voltage
+  pnudo_policy: optional_evidence_not_key
+  valuation_policy: access_round_source_preserved_v1
+  cmg_lookup_dimension: nombre_barra
+  resampling_policy: forbidden
+  source_access_mode: read_only
+  balance_row_policy: regulated_only
+  clock_forward_policy: preserve_zero_placeholder
+
+contract_policy:
+  policy_id: source_resolved_contract_group_v1
+  supplier_source_column: suministrador_actual2
+  group_source_column: grupbalance
+  source_group_evidence_column: grupo
+  cge_zone_source_column: zona_cge
+  reconversion_source_column: reconversion
+  cge_zone_semantics: historical_north_south_licitations
+  modern_regimes_inherit_cge_zone: false
+
+baseline:
+  candidate_reference: prehourly-202406-recalculated-v1
+  reference: null
+  status: pending_official_conciliation
