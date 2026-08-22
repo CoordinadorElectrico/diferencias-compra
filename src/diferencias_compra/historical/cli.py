@@ -24,6 +24,9 @@ from diferencias_compra.historical.discovery import (
     run_inventory,
 )
 from diferencias_compra.historical.fingerprint import DEFAULT_MAX_SCAN_ROWS
+from diferencias_compra.historical.hourly_calculation.cli import (
+    register_pre_plabacom_hourly_calculation_command,
+)
 
 historical_app = typer.Typer(
     name="historico",
@@ -300,3 +303,4 @@ register_pre_plabacom_15m_command(historical_app)
 register_pre_plabacom_hourly_command(historical_app)
 
 register_pre_plabacom_15m_calculation_command(historical_app)
+register_pre_plabacom_hourly_calculation_command(historical_app)
