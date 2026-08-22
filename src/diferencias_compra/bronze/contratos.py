@@ -5,7 +5,7 @@ import re
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import polars as pl
 from openpyxl import load_workbook
@@ -13,7 +13,12 @@ from openpyxl.utils import get_column_letter
 
 from diferencias_compra.config import ConfigError, find_project_root, load_yaml
 from diferencias_compra.io.hashing import sha256_file
-from diferencias_compra.io.paths import ensure_dir, human_size, make_run_id, resolve_path
+from diferencias_compra.io.paths import (
+    ensure_dir,
+    human_size,
+    make_run_id,
+    resolve_path,
+)
 
 
 @dataclass(frozen=True)
@@ -63,7 +68,7 @@ class BronzeContratosReguladosBuilder:
           cuando representa el mismo concepto.
     """
 
-    MONTH_HEADERS = [
+    MONTH_HEADERS: ClassVar[list[tuple[str, int]]] = [
         ("ene", 1),
         ("feb", 2),
         ("mar", 3),
@@ -97,6 +102,8 @@ class BronzeContratosReguladosBuilder:
         self.header_row = int(contratos_cfg.get("fila_encabezados", 2))
         self.first_data_row = int(contratos_cfg.get("fila_inicio_datos", 3))
         self.column_aliases = self._load_column_aliases(contratos_cfg)
+        self.column_indexes = self._load_column_indexes(contratos_cfg)
+        self.extra_column_specs = self._load_extra_column_specs(contratos_cfg)
 
         self.column_specs = self._build_column_specs()
 
@@ -155,6 +162,124 @@ class BronzeContratosReguladosBuilder:
 
         return aliases
 
+    def _load_column_indexes(
+        self,
+        contratos_cfg: dict[str, Any],
+    ) -> dict[str, int]:
+        raw_indexes = contratos_cfg.get("column_indexes", {})
+
+        if raw_indexes is None:
+            return {}
+
+        if not isinstance(raw_indexes, dict):
+            raise ConfigError(
+                "inputs.contratos_regulados.column_indexes debe ser un diccionario."
+            )
+
+        indexes: dict[str, int] = {}
+        for target_name, value in raw_indexes.items():
+            try:
+                index = int(value)
+            except (TypeError, ValueError) as exc:
+                raise ConfigError(
+                    "Índice físico inválido para contratos: "
+                    f"{target_name!r}={value!r}."
+                ) from exc
+
+            if index < 1:
+                raise ConfigError(
+                    "Los índices físicos de contratos deben comenzar en 1: "
+                    f"{target_name!r}={index}."
+                )
+
+            indexes[str(target_name).strip()] = index
+
+        return indexes
+
+    def _column_index(self, target_name: str, default_index: int) -> int:
+        return self.column_indexes.get(target_name, default_index)
+
+    def _load_extra_column_specs(
+        self,
+        contratos_cfg: dict[str, Any],
+    ) -> list[ColumnSpec]:
+        raw_columns = contratos_cfg.get("extra_columns", {})
+
+        if raw_columns is None:
+            return []
+        if not isinstance(raw_columns, dict):
+            raise ConfigError(
+                "inputs.contratos_regulados.extra_columns debe ser un diccionario."
+            )
+
+        specs: list[ColumnSpec] = []
+        allowed_dtypes = {"text", "float", "date"}
+
+        for raw_target, raw_spec in raw_columns.items():
+            target_name = str(raw_target).strip()
+            if not target_name:
+                raise ConfigError("extra_columns contiene un target_name vacío.")
+            if not isinstance(raw_spec, dict):
+                raise ConfigError(
+                    f"extra_columns.{target_name} debe ser un diccionario."
+                )
+
+            source_header = str(raw_spec.get("header") or target_name).strip()
+            if not source_header:
+                raise ConfigError(
+                    f"extra_columns.{target_name}.header no puede estar vacío."
+                )
+
+            try:
+                column_index = int(raw_spec["column_index"])
+            except KeyError as exc:
+                raise ConfigError(
+                    f"Falta extra_columns.{target_name}.column_index."
+                ) from exc
+            except (TypeError, ValueError) as exc:
+                raise ConfigError(
+                    f"Índice inválido en extra_columns.{target_name}.column_index."
+                ) from exc
+
+            if column_index < 1:
+                raise ConfigError(
+                    f"extra_columns.{target_name}.column_index debe comenzar en 1."
+                )
+
+            dtype = str(raw_spec.get("dtype", "text")).strip().lower()
+            if dtype not in allowed_dtypes:
+                raise ConfigError(
+                    f"dtype inválido para extra_columns.{target_name}: {dtype!r}."
+                )
+
+            specs.append(
+                ColumnSpec(
+                    source_header=source_header,
+                    target_name=target_name,
+                    column_index=column_index,
+                    dtype=dtype,
+                    required_value=bool(raw_spec.get("required_value", False)),
+                    accepted_headers=self._accepted_headers(
+                        target_name,
+                        source_header,
+                    ),
+                )
+            )
+
+        self.add_check(
+            name="config.extra_columns.targets",
+            severity="info",
+            status="ok",
+            message="Columnas adicionales históricas configuradas correctamente.",
+            details={
+                "configured_targets": [spec.target_name for spec in specs],
+                "physical_indexes": {
+                    spec.target_name: spec.column_index for spec in specs
+                },
+            },
+        )
+        return specs
+
     def _accepted_headers(
         self,
         target_name: str,
@@ -184,7 +309,7 @@ class BronzeContratosReguladosBuilder:
             ColumnSpec(
                 source_header="DISTRIBUIDORA",
                 target_name="distribuidora",
-                column_index=2,
+                column_index=self._column_index("distribuidora", 2),
                 dtype="text",
                 required_value=True,
                 accepted_headers=self._accepted_headers("distribuidora", "DISTRIBUIDORA"),
@@ -192,21 +317,21 @@ class BronzeContratosReguladosBuilder:
             ColumnSpec(
                 source_header="LICITACION",
                 target_name="licitacion",
-                column_index=3,
+                column_index=self._column_index("licitacion", 3),
                 dtype="text",
                 accepted_headers=self._accepted_headers("licitacion", "LICITACION"),
             ),
             ColumnSpec(
                 source_header="ADJUDICATARIA",
                 target_name="adjudicataria",
-                column_index=4,
+                column_index=self._column_index("adjudicataria", 4),
                 dtype="text",
                 accepted_headers=self._accepted_headers("adjudicataria", "ADJUDICATARIA"),
             ),
             ColumnSpec(
                 source_header="SUMINISTRADOR ACTUAL",
                 target_name="suministrador_actual",
-                column_index=5,
+                column_index=self._column_index("suministrador_actual", 5),
                 dtype="text",
                 accepted_headers=self._accepted_headers(
                     "suministrador_actual",
@@ -216,28 +341,28 @@ class BronzeContratosReguladosBuilder:
             ColumnSpec(
                 source_header="TIPO BLOQUE",
                 target_name="tipo_bloque",
-                column_index=6,
+                column_index=self._column_index("tipo_bloque", 6),
                 dtype="text",
                 accepted_headers=self._accepted_headers("tipo_bloque", "TIPO BLOQUE"),
             ),
             ColumnSpec(
                 source_header="BLOQUE",
                 target_name="bloque",
-                column_index=7,
+                column_index=self._column_index("bloque", 7),
                 dtype="text",
                 accepted_headers=self._accepted_headers("bloque", "BLOQUE"),
             ),
             ColumnSpec(
                 source_header="CODIGO_CNE",
                 target_name="codigo_cne",
-                column_index=8,
+                column_index=self._column_index("codigo_cne", 8),
                 dtype="text",
                 accepted_headers=self._accepted_headers("codigo_cne", "CODIGO_CNE"),
             ),
             ColumnSpec(
                 source_header="VigenciaInicio",
                 target_name="vigencia_inicio",
-                column_index=9,
+                column_index=self._column_index("vigencia_inicio", 9),
                 dtype="date",
                 accepted_headers=self._accepted_headers(
                     "vigencia_inicio",
@@ -247,14 +372,16 @@ class BronzeContratosReguladosBuilder:
             ColumnSpec(
                 source_header="VigenciaFin",
                 target_name="vigencia_fin",
-                column_index=10,
+                column_index=self._column_index("vigencia_fin", 10),
                 dtype="date",
                 accepted_headers=self._accepted_headers("vigencia_fin", "VigenciaFin"),
             ),
             ColumnSpec(
                 source_header=f"Energía Contratada {self.anio} [MWh]",
                 target_name="energia_contratada_anual_mwh",
-                column_index=11,
+                column_index=self._column_index(
+                    "energia_contratada_anual_mwh", 11
+                ),
                 dtype="float",
                 accepted_headers=self._accepted_headers(
                     "energia_contratada_anual_mwh",
@@ -264,7 +391,7 @@ class BronzeContratosReguladosBuilder:
             ColumnSpec(
                 source_header="BLOQUE2",
                 target_name="bloque2",
-                column_index=12,
+                column_index=self._column_index("bloque2", 12),
                 dtype="text",
                 accepted_headers=self._accepted_headers("bloque2", "BLOQUE2"),
             ),
@@ -291,9 +418,63 @@ class BronzeContratosReguladosBuilder:
                 )
             )
 
+        specs.extend(self.extra_column_specs)
+        self._validate_unique_targets(specs)
         self._validate_unknown_column_aliases(specs)
+        self._validate_column_indexes(specs)
 
         return specs
+
+    @staticmethod
+    def _validate_unique_targets(specs: list[ColumnSpec]) -> None:
+        targets = [spec.target_name for spec in specs]
+        duplicates = sorted(
+            target for target in set(targets) if targets.count(target) > 1
+        )
+        if duplicates:
+            raise ConfigError(
+                "Existen target_name duplicados entre columnas canónicas y "
+                f"extra_columns: {duplicates}."
+            )
+
+    def _validate_column_indexes(self, specs: list[ColumnSpec]) -> None:
+        known_targets = {spec.target_name for spec in specs}
+        configured_targets = set(self.column_indexes)
+
+        unknown_targets = sorted(configured_targets - known_targets)
+        if unknown_targets:
+            raise ConfigError(
+                "column_indexes contiene target_name desconocidos: "
+                f"{unknown_targets}."
+            )
+
+        targets_by_index: dict[int, list[str]] = {}
+        for spec in specs:
+            targets_by_index.setdefault(spec.column_index, []).append(spec.target_name)
+
+        duplicates = {
+            index: targets
+            for index, targets in targets_by_index.items()
+            if len(targets) > 1
+        }
+        if duplicates:
+            raise ConfigError(
+                "Dos o más columnas canónicas apuntan a la misma columna física: "
+                f"{duplicates}."
+            )
+
+        self.add_check(
+            name="config.column_indexes.targets",
+            severity="info",
+            status="ok",
+            message="Índices físicos de columnas contractuales válidos.",
+            details={
+                "configured_targets": sorted(configured_targets),
+                "effective_indexes": {
+                    spec.target_name: spec.column_index for spec in specs
+                },
+            },
+        )
 
     def _validate_unknown_column_aliases(self, specs: list[ColumnSpec]) -> None:
         known_targets = {spec.target_name for spec in specs}
@@ -796,6 +977,17 @@ class BronzeContratosReguladosBuilder:
 
         return records
 
+    def _extra_column_cast_exprs(self) -> list[pl.Expr]:
+        expressions: list[pl.Expr] = []
+        for spec in self.extra_column_specs:
+            if spec.dtype == "text":
+                expressions.append(pl.col(spec.target_name).cast(pl.Utf8))
+            elif spec.dtype == "float":
+                expressions.append(pl.col(spec.target_name).cast(pl.Float64))
+            elif spec.dtype == "date":
+                expressions.append(pl.col(spec.target_name).cast(pl.Date))
+        return expressions
+
     def build_dataframe(self, records: list[dict[str, Any]]) -> pl.DataFrame:
         month_columns = [
             f"energia_mensual_{month_number:02d}_mwh"
@@ -803,7 +995,7 @@ class BronzeContratosReguladosBuilder:
         ]
 
         return (
-            pl.DataFrame(records)
+            pl.DataFrame(records, infer_schema_length=None)
             .with_columns(
                 [
                     pl.col("anio").cast(pl.Int32),
@@ -824,6 +1016,7 @@ class BronzeContratosReguladosBuilder:
                     pl.col("energia_contratada_anual_mwh").cast(pl.Float64),
                     pl.col("bloque2").cast(pl.Utf8),
                     *[pl.col(column).cast(pl.Float64) for column in month_columns],
+                    *self._extra_column_cast_exprs(),
                 ]
             )
             .sort(
@@ -943,6 +1136,17 @@ class BronzeContratosReguladosBuilder:
                 "fila_encabezados": self.header_row,
                 "fila_inicio_datos": self.first_data_row,
                 "column_aliases": self.column_aliases,
+                "column_indexes": self.column_indexes,
+                "extra_columns": [
+                    {
+                        "target_name": spec.target_name,
+                        "source_header": spec.source_header,
+                        "column_index": spec.column_index,
+                        "dtype": spec.dtype,
+                        "required_value": spec.required_value,
+                    }
+                    for spec in self.extra_column_specs
+                ],
             },
             "output": {
                 "archivo": self.relative_path(output_file),
