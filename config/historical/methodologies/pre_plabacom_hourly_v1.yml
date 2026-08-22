@@ -23,6 +23,16 @@ policies:
   balance_row_policy: regulated_only
   clock_forward_policy: preserve_zero_placeholder
 
+implementation:
+  revision: 2
+  access_export_engine: compiled_csharp_stream_v2
+  validate_only_scope: metadata_and_frozen_evidence
+  normalize_scope: full_row_level
+  output_hash_policy: always
+  input_hash_policy: frozen_observation_default_strict_rehash_optional
+  progress_every_rows: 250000
+  stale_temporary_cleanup: true
+
 contract_policy:
   policy_id: source_resolved_contract_group_v1
   supplier_source_column: suministrador_actual2

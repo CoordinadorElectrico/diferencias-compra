@@ -118,6 +118,13 @@ def test_access_exporter_is_packaged_and_read_only() -> None:
 
     assert "mode=read" in source
     assert "select " in source
+    assert "add-type" in source
+    assert "accesstsvexporter" in source
+    assert "commandbehavior.sequentialaccess" in source
+    assert "fileoptions.sequentialscan" in source
+    assert "compiled_csharp_stream_v2" in source
+    assert "progress rows=" in source
+    assert "while ($reader.read())" not in source
     for forbidden in (" update ", " delete ", " insert ", " alter ", " drop "):
         assert forbidden not in f" {source} "
 
@@ -160,3 +167,30 @@ def test_contract_policy_keeps_cge_zone_historical_only() -> None:
     assert policy["reconversion_source_column"] == "reconversion"
     assert policy["cge_zone_semantics"] == "historical_north_south_licitations"
     assert policy["modern_regimes_inherit_cge_zone"] is False
+
+
+def test_python_adapter_streams_progress_and_records_stage_timings() -> None:
+    source = ADAPTER_PATH.read_text(encoding="utf-8")
+
+    assert "subprocess.Popen" in source
+    assert "stderr=subprocess.STDOUT" in source
+    assert "capture_output=True" not in source
+    assert "compiled_csharp_stream_v2" in source
+    assert "stage_timings_seconds" in source
+    assert "_cleanup_stale_temporary_directories" in source
+    assert "_validate_only_diagnostics_from_observation" in source
+
+
+def test_methodology_versions_the_optimized_access_engine() -> None:
+    payload = yaml.safe_load(METHODOLOGY_PATH.read_text(encoding="utf-8"))
+    implementation = payload["implementation"]
+
+    assert implementation["revision"] == 2
+    assert implementation["access_export_engine"] == (
+        "compiled_csharp_stream_v2"
+    )
+    assert implementation["validate_only_scope"] == (
+        "metadata_and_frozen_evidence"
+    )
+    assert implementation["output_hash_policy"] == "always"
+    assert implementation["stale_temporary_cleanup"] is True

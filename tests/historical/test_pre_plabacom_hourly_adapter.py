@@ -95,6 +95,7 @@ def _case(
     placeholder: int | None = None,
     validate_only: bool = False,
     overwrite: bool = False,
+    expect_export: bool | None = None,
 ) -> tuple[adapter.PrePlabacomHourlyResult, tuple[Path, Path, Path]]:
     balance_1 = tmp_path / "balance_part_1.accdb"
     balance_2 = tmp_path / "balance_part_2.accdb"
@@ -181,6 +182,8 @@ def _case(
     observation_path = tmp_path / f"hourly_temporal_observation_{periodo}.json"
     observation_path.write_text(json.dumps(observation), encoding="utf-8")
 
+    export_calls: list[str] = []
+
     def fake_export_access_source(
         *,
         input_path: Path,
@@ -189,6 +192,7 @@ def _case(
         output_tsv: Path,
         metadata_json: Path,
     ) -> dict[str, Any]:
+        export_calls.append(role)
         if role == "balance":
             ordinals = (1, 2) if input_path == balance_1 else (3, 4)
             columns = [
@@ -261,6 +265,8 @@ def _case(
         validate_only=validate_only,
     )
     result = adapter.normalize_pre_plabacom_hourly(request)
+    if expect_export is not None:
+        assert bool(export_calls) is expect_export
     return result, (balance_1, balance_2, cmg)
 
 
@@ -268,7 +274,7 @@ def test_hourly_adapter_normalizes_native_60_minute_sources(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    result, _ = _case(tmp_path, monkeypatch)
+    result, _ = _case(tmp_path, monkeypatch, expect_export=True)
 
     assert result.summary["status"] == "ok"
     assert result.summary["interval_count"] == 4
@@ -276,6 +282,15 @@ def test_hourly_adapter_normalizes_native_60_minute_sources(
     assert result.summary["regulated_balance_rows"] == 4
     assert result.summary["cmg_normalized_rows"] == 4
     assert result.summary["event_kind"] == "normal"
+    assert result.summary["export_engine"] == "compiled_csharp_stream_v2"
+    assert result.summary["validation_scope"] == "full_row_level"
+    assert result.summary["output_hashes"] is True
+    assert result.summary["elapsed_seconds"] >= 0
+    assert result.summary["stage_timings_seconds"]["access_export"] >= 0
+    assert all(
+        artifact.sha256 is not None and len(artifact.sha256) == 64
+        for artifact in result.artifacts
+    )
 
     balance = pl.read_parquet(
         tmp_path / "out" / "balance_pre_plabacom_hourly_202405.parquet"
@@ -316,9 +331,15 @@ def test_validate_only_does_not_publish_or_delete_existing_parquets(
         monkeypatch,
         validate_only=True,
         overwrite=True,
+        expect_export=False,
     )
 
     assert result.summary["mode"] == "validate_only"
+    assert result.summary["validation_scope"] == (
+        "metadata_and_frozen_evidence"
+    )
+    assert result.summary["export_engine"] == "none_validate_only"
+    assert result.summary["valuation_mismatches"] is None
     assert result.artifacts == ()
     assert balance_output.read_bytes() == before
 
@@ -388,3 +409,22 @@ def test_hourly_adapter_rejects_other_regime(
                 root=ROOT,
             )
         )
+
+
+def test_overwrite_cleans_stale_hourly_temporary_directory(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stale = tmp_path / "out" / ".pre_hourly_202405_interrupted"
+    stale.mkdir(parents=True)
+    (stale / "partial.tsv").write_text("partial", encoding="utf-8")
+
+    result, _ = _case(
+        tmp_path,
+        monkeypatch,
+        overwrite=True,
+    )
+
+    assert result.summary["status"] == "ok"
+    assert result.summary["stale_temporary_directories_removed"] == 1
+    assert not stale.exists()

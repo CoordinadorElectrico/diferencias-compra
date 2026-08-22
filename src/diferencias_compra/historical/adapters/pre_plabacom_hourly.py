@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -190,6 +191,16 @@ def _prepare_output_paths(
     return grid, balance, cmg, manifest
 
 
+def _cleanup_stale_temporary_directories(output_dir: Path, periodo: str) -> int:
+    removed = 0
+    for path in output_dir.glob(f".pre_hourly_{periodo}_*"):
+        if not path.is_dir():
+            continue
+        shutil.rmtree(path)
+        removed += 1
+    return removed
+
+
 def _validate_request(request: PrePlabacomHourlyRequest, root: Path) -> None:
     resolved = request.resolved_regime
     if resolved.regime_id != PRE_PLABACOM_HOURLY_REGIME_ID:
@@ -311,6 +322,34 @@ def _load_methodology(root: Path) -> dict[str, Any]:
         raise HistoricalAdapterError(
             "Política contractual horaria inválida: "
             + repr(invalid_contract_policy)
+        )
+
+    implementation = payload.get("implementation")
+    if not isinstance(implementation, dict):
+        raise HistoricalAdapterError(
+            "La metodología horaria debe declarar implementation."
+        )
+    required_implementation = {
+        "revision": 2,
+        "access_export_engine": "compiled_csharp_stream_v2",
+        "validate_only_scope": "metadata_and_frozen_evidence",
+        "normalize_scope": "full_row_level",
+        "output_hash_policy": "always",
+        "input_hash_policy": (
+            "frozen_observation_default_strict_rehash_optional"
+        ),
+        "progress_every_rows": 250000,
+        "stale_temporary_cleanup": True,
+    }
+    invalid_implementation = {
+        key: {"observed": implementation.get(key), "expected": value}
+        for key, value in required_implementation.items()
+        if implementation.get(key) != value
+    }
+    if invalid_implementation:
+        raise HistoricalAdapterError(
+            "Implementación horaria inválida: "
+            + repr(invalid_implementation)
         )
 
     return {
@@ -586,33 +625,54 @@ def export_access_source(
         "-MetadataJson",
         str(metadata_json.resolve()),
     ]
-    completed = subprocess.run(
+    label = f"{role}:{input_path.name}:{table_name}"
+    started = time.perf_counter()
+    print(f"[hourly-access] START {label}", flush=True)
+
+    process = subprocess.Popen(
         command,
-        check=False,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         text=True,
         encoding="utf-8",
         errors="replace",
+        bufsize=1,
     )
-    if completed.returncode != 0:
-        detail = "\n".join(
-            value.strip()
-            for value in (completed.stdout, completed.stderr)
-            if value.strip()
-        )
+    output_lines: list[str] = []
+    assert process.stdout is not None
+    for raw_line in process.stdout:
+        line = raw_line.rstrip()
+        if not line:
+            continue
+        output_lines.append(line)
+        print(f"[hourly-access] {label} | {line}", flush=True)
+
+    return_code = process.wait()
+    elapsed = time.perf_counter() - started
+    if return_code != 0:
+        detail = "\n".join(output_lines[-50:])
         raise HistoricalAdapterError(
             "Falló la exportación Access read-only. "
-            f"role={role}, input={input_path}, table={table_name}. {detail}"
+            f"role={role}, input={input_path}, table={table_name}, "
+            f"elapsed_seconds={elapsed:.3f}. {detail}"
         )
     if not output_tsv.is_file() or not metadata_json.is_file():
         raise HistoricalAdapterError(
             "El exportador Access no generó TSV y metadata completos."
         )
+
     payload = json.loads(metadata_json.read_text(encoding="utf-8-sig"))
     if int(payload.get("row_count", -1)) < 1:
         raise HistoricalAdapterError(
             f"La tabla Access exportada no contiene filas: {input_path}::{table_name}"
         )
+    payload["python_elapsed_seconds"] = elapsed
+    payload.setdefault("export_engine", "compiled_csharp_stream_v2")
+    print(
+        f"[hourly-access] DONE {label} rows={payload['row_count']} "
+        f"elapsed_seconds={elapsed:.3f}",
+        flush=True,
+    )
     return payload
 
 
@@ -986,6 +1046,100 @@ def _temporal_validation(
     return HourlyTemporalGridPolicy.report_payload(report), placeholders
 
 
+def _validate_only_diagnostics_from_observation(
+    observation: dict[str, Any],
+) -> tuple[dict[str, Any], list[AdapterCheck]]:
+    temporal = observation["temporal"]
+    balance = observation["balance"]
+    cmg = observation["cmg"]
+    interval_count = int(temporal["interval_count"])
+    first_ordinal = int(temporal["first_ordinal"])
+    last_ordinal = int(temporal["last_ordinal"])
+    profiles = list(cmg.get("partition_profiles", []))
+    cmg_rows = sum(int(item.get("row_count", 0)) for item in profiles)
+    complete = sum(
+        int(item.get("row_count", 0)) == interval_count
+        and int(item.get("ordinal_min", 0)) == first_ordinal
+        and int(item.get("ordinal_max", 0)) == last_ordinal
+        for item in profiles
+    )
+    incomplete = len(profiles) - complete
+
+    placeholders: list[int] = []
+    if str(observation["event_kind"]) == HourlyClockEvent.CLOCK_FORWARD.value:
+        for item in balance.get("energy_by_ordinal", []):
+            energy = float(item.get("regulated_energy_kwh", 0.0))
+            value = float(item.get("regulated_value_clp", 0.0))
+            if abs(energy) <= 1e-12 and abs(value) <= 1e-12:
+                placeholders.append(int(item["interval_ordinal"]))
+
+    checks = [
+        AdapterCheck(
+            name="hourly.preflight.frozen_temporal_evidence",
+            severity="critical",
+            status="ok",
+            message=(
+                "La evidencia temporal congelada, los contratos de schema y las "
+                "rutas Access son coherentes con el régimen horario."
+            ),
+            details={
+                "source_set_sha256": observation["source_set_sha256"],
+                "event_kind": observation["event_kind"],
+                "interval_count": interval_count,
+            },
+        ),
+        AdapterCheck(
+            name="hourly.preflight.row_level_validation",
+            severity="info",
+            status="ok",
+            message=(
+                "validate-only no exporta millones de filas; la validación fila a "
+                "fila se ejecuta una sola vez durante normalize."
+            ),
+            details={"scope": "metadata_and_frozen_evidence"},
+        ),
+    ]
+    return (
+        {
+            "grid": {
+                "rows": interval_count,
+                "unique_ordinals": interval_count,
+                "min_ordinal": first_ordinal,
+                "max_ordinal": last_ordinal,
+            },
+            "balance": {
+                "rows": int(balance["regulated_rows"]),
+                "regulated_rows": int(balance["regulated_rows"]),
+                "energy_sum_kwh": float(balance["regulated_energy_sum_kwh"]),
+                "value_sum_clp": float(balance["regulated_value_sum_clp"]),
+                "validation_scope": "frozen_temporal_evidence",
+            },
+            "valuation": {
+                "mismatches": None,
+                "validation_scope": "deferred_to_normalize",
+            },
+            "cmg": {
+                "rows": cmg_rows,
+                "partitions": int(cmg.get("partition_count", len(profiles))),
+                "complete_partitions": complete,
+                "incomplete_partitions": incomplete,
+                "duplicate_keys": int(cmg.get("duplicate_lookup_key_count", 0)),
+                "validation_scope": "frozen_temporal_evidence",
+            },
+            "temporal_report": {
+                "status": "PASS",
+                "event_kind": observation["event_kind"],
+                "interval_count": interval_count,
+                "input_record_count": interval_count,
+                "output_record_count": interval_count,
+                "validation_scope": "frozen_temporal_evidence",
+            },
+            "zero_placeholder_ordinals": placeholders,
+        },
+        checks,
+    )
+
+
 def _diagnostics(
     *,
     observation: dict[str, Any],
@@ -1303,13 +1457,12 @@ def _artifact(
     path: Path,
     *,
     row_count: int,
-    compute_hash: bool,
 ) -> AdapterArtifact:
     return AdapterArtifact(
         role=role,
         path=path,
         row_count=row_count,
-        sha256=sha256_file(path) if compute_hash else None,
+        sha256=sha256_file(path),
     )
 
 
@@ -1324,6 +1477,8 @@ def normalize_pre_plabacom_hourly(
     periodo = request.resolved_regime.periodo
     output_dir = request.output_dir.expanduser().resolve()
     started_at = datetime.now(UTC).isoformat(timespec="microseconds")
+    started_perf = time.perf_counter()
+    stage_timings: dict[str, float] = {}
     checks: list[AdapterCheck] = []
     artifacts: tuple[AdapterArtifact, ...] = ()
     summary: dict[str, Any] = {
@@ -1345,6 +1500,7 @@ def normalize_pre_plabacom_hourly(
     source_before: dict[str, dict[str, Any]] = {}
     temporal_observation_before: dict[str, Any] | None = None
     try:
+        stage_started = time.perf_counter()
         methodology = _load_methodology(root)
         contracts = _contracts(root)
         temporal_observation_path = (
@@ -1366,130 +1522,167 @@ def normalize_pre_plabacom_hourly(
             compute_hash=request.compute_hash,
             expected_source_set_sha256=str(observation["source_set_sha256"]),
         )
+        stage_timings["preflight_and_input_hashes"] = (
+            time.perf_counter() - stage_started
+        )
 
-        with tempfile.TemporaryDirectory(
-            prefix=f".pre_hourly_{periodo}_",
-            dir=output_dir,
-        ) as temporary_raw:
-            temporary = Path(temporary_raw)
-            export_jobs: list[dict[str, Any]] = []
-            for index, source in enumerate(balance_sources, start=1):
+        stale_removed = 0
+        if request.overwrite:
+            stale_removed = _cleanup_stale_temporary_directories(
+                output_dir,
+                periodo,
+            )
+
+        export_metadata: list[dict[str, Any]] = []
+        if request.validate_only:
+            validate_only_started = time.perf_counter()
+            diagnostics, checks = _validate_only_diagnostics_from_observation(
+                observation
+            )
+            stage_timings["validate_only_preflight"] = (
+                time.perf_counter() - validate_only_started
+            )
+        else:
+            with tempfile.TemporaryDirectory(
+                prefix=f".pre_hourly_{periodo}_",
+                dir=output_dir,
+            ) as temporary_raw:
+                temporary = Path(temporary_raw)
+                export_jobs: list[dict[str, Any]] = []
+                for index, source in enumerate(balance_sources, start=1):
+                    export_jobs.append(
+                        {
+                            "key": f"balance_{index}",
+                            "index": index,
+                            "source": source,
+                            "role": "balance",
+                            "tsv": temporary / f"balance_part_{index}.tsv",
+                            "metadata": temporary / f"balance_part_{index}.json",
+                        }
+                    )
                 export_jobs.append(
                     {
-                        "key": f"balance_{index}",
-                        "index": index,
-                        "source": source,
-                        "role": "balance",
-                        "tsv": temporary / f"balance_part_{index}.tsv",
-                        "metadata": temporary / f"balance_part_{index}.json",
+                        "key": "cmg",
+                        "index": 0,
+                        "source": cmg_source,
+                        "role": "cmg",
+                        "tsv": temporary / "cmg.tsv",
+                        "metadata": temporary / "cmg.json",
                     }
                 )
-            export_jobs.append(
-                {
-                    "key": "cmg",
-                    "index": 0,
-                    "source": cmg_source,
-                    "role": "cmg",
-                    "tsv": temporary / "cmg.tsv",
-                    "metadata": temporary / "cmg.json",
-                }
-            )
 
-            export_results: dict[str, dict[str, Any]] = {}
-            with ThreadPoolExecutor(
-                max_workers=min(request.threads, len(export_jobs))
-            ) as executor:
-                future_to_job = {
-                    executor.submit(
-                        export_access_source,
-                        input_path=Path(job["source"]["path"]),
+                export_results: dict[str, dict[str, Any]] = {}
+                export_started = time.perf_counter()
+                print(
+                    "[hourly-adapter] Exportando Access con "
+                    f"compiled_csharp_stream_v2; jobs={len(export_jobs)}, "
+                    f"threads={min(request.threads, len(export_jobs))}",
+                    flush=True,
+                )
+                with ThreadPoolExecutor(
+                    max_workers=min(request.threads, len(export_jobs))
+                ) as executor:
+                    future_to_job = {
+                        executor.submit(
+                            export_access_source,
+                            input_path=Path(job["source"]["path"]),
+                            table_name=str(job["source"]["selected_table"]),
+                            role=str(job["role"]),
+                            output_tsv=Path(job["tsv"]),
+                            metadata_json=Path(job["metadata"]),
+                        ): job
+                        for job in export_jobs
+                    }
+                    for future in as_completed(future_to_job):
+                        job = future_to_job[future]
+                        export_results[str(job["key"])] = future.result()
+                stage_timings["access_export"] = time.perf_counter() - export_started
+
+                export_metadata = [
+                    export_results[str(job["key"])]
+                    for job in sorted(
+                        export_jobs,
+                        key=lambda item: (str(item["role"]), int(item["index"])),
+                    )
+                ]
+                balance_lazies = [
+                    _balance_lazy(
+                        Path(job["tsv"]),
+                        periodo=periodo,
+                        source_path=Path(job["source"]["path"]),
                         table_name=str(job["source"]["selected_table"]),
-                        role=str(job["role"]),
-                        output_tsv=Path(job["tsv"]),
-                        metadata_json=Path(job["metadata"]),
-                    ): job
+                        source_part=int(job["index"]),
+                    )
                     for job in export_jobs
-                }
-                for future in as_completed(future_to_job):
-                    job = future_to_job[future]
-                    export_results[str(job["key"])] = future.result()
+                    if job["role"] == "balance"
+                ]
+                cmg_job = next(job for job in export_jobs if job["role"] == "cmg")
+                cmg_raw = Path(cmg_job["tsv"])
 
-            export_metadata = [
-                export_results[str(job["key"])]
-                for job in sorted(
-                    export_jobs,
-                    key=lambda item: (str(item["role"]), int(item["index"])),
+                temp_grid = temporary / "hourly_temporal_grid.parquet"
+                temp_balance = temporary / "balance_pre_plabacom_hourly.parquet"
+                temp_cmg = temporary / "cmg_pre_plabacom_hourly.parquet"
+
+                parquet_started = time.perf_counter()
+                print("[hourly-adapter] Construyendo Parquet canónicos...", flush=True)
+                _grid_frame(observation).write_parquet(
+                    temp_grid,
+                    compression="zstd",
+                    statistics=True,
                 )
-            ]
-            balance_lazies = [
-                _balance_lazy(
-                    Path(job["tsv"]),
-                    periodo=periodo,
-                    source_path=Path(job["source"]["path"]),
-                    table_name=str(job["source"]["selected_table"]),
-                    source_part=int(job["index"]),
+                _sink_parquet(
+                    pl.concat(balance_lazies, how="vertical_relaxed"),
+                    temp_balance,
                 )
-                for job in export_jobs
-                if job["role"] == "balance"
-            ]
-            cmg_job = next(job for job in export_jobs if job["role"] == "cmg")
-            cmg_raw = Path(cmg_job["tsv"])
-
-            temp_grid = temporary / "hourly_temporal_grid.parquet"
-            temp_balance = temporary / "balance_pre_plabacom_hourly.parquet"
-            temp_cmg = temporary / "cmg_pre_plabacom_hourly.parquet"
-
-            _grid_frame(observation).write_parquet(
-                temp_grid,
-                compression="zstd",
-                statistics=True,
-            )
-            _sink_parquet(
-                pl.concat(balance_lazies, how="vertical_relaxed"),
-                temp_balance,
-            )
-            _sink_parquet(
-                _cmg_lazy(
-                    cmg_raw,
-                    periodo=periodo,
-                    source_path=Path(cmg_source["path"]),
-                    table_name=str(cmg_source["selected_table"]),
-                ),
-                temp_cmg,
-            )
-
-            diagnostics, checks = _diagnostics(
-                observation=observation,
-                grid_path=temp_grid,
-                balance_path=temp_balance,
-                cmg_path=temp_cmg,
-                export_metadata=export_metadata,
-            )
-
-            if not request.validate_only:
-                shutil.move(temp_grid, grid_output)
-                shutil.move(temp_balance, balance_output)
-                shutil.move(temp_cmg, cmg_output)
-
-                artifacts = (
-                    _artifact(
-                        "hourly_temporal_grid",
-                        grid_output,
-                        row_count=int(diagnostics["grid"]["rows"]),
-                        compute_hash=request.compute_hash,
+                _sink_parquet(
+                    _cmg_lazy(
+                        cmg_raw,
+                        periodo=periodo,
+                        source_path=Path(cmg_source["path"]),
+                        table_name=str(cmg_source["selected_table"]),
                     ),
-                    _artifact(
-                        "hourly_balance",
-                        balance_output,
-                        row_count=int(diagnostics["balance"]["rows"]),
-                        compute_hash=request.compute_hash,
-                    ),
-                    _artifact(
-                        "hourly_cmg_lookup",
-                        cmg_output,
-                        row_count=int(diagnostics["cmg"]["rows"]),
-                        compute_hash=request.compute_hash,
-                    ),
+                    temp_cmg,
+                )
+                stage_timings["parquet_materialization"] = (
+                    time.perf_counter() - parquet_started
+                )
+
+                diagnostics_started = time.perf_counter()
+                print("[hourly-adapter] Ejecutando diagnósticos...", flush=True)
+                diagnostics, checks = _diagnostics(
+                    observation=observation,
+                    grid_path=temp_grid,
+                    balance_path=temp_balance,
+                    cmg_path=temp_cmg,
+                    export_metadata=export_metadata,
+                )
+                stage_timings["diagnostics"] = time.perf_counter() - diagnostics_started
+
+                publish_started = time.perf_counter()
+                if not request.validate_only:
+                    shutil.move(temp_grid, grid_output)
+                    shutil.move(temp_balance, balance_output)
+                    shutil.move(temp_cmg, cmg_output)
+
+                    artifacts = (
+                        _artifact(
+                            "hourly_temporal_grid",
+                            grid_output,
+                            row_count=int(diagnostics["grid"]["rows"]),
+                        ),
+                        _artifact(
+                            "hourly_balance",
+                            balance_output,
+                            row_count=int(diagnostics["balance"]["rows"]),
+                        ),
+                        _artifact(
+                            "hourly_cmg_lookup",
+                            cmg_output,
+                            row_count=int(diagnostics["cmg"]["rows"]),
+                        ),
+                    )
+                stage_timings["publish_and_output_hashes"] = (
+                    time.perf_counter() - publish_started
                 )
 
         for item in all_sources:
@@ -1526,7 +1719,26 @@ def normalize_pre_plabacom_hourly(
             "zero_placeholder_ordinals": diagnostics[
                 "zero_placeholder_ordinals"
             ],
-            "valuation_mismatches": int(diagnostics["valuation"]["mismatches"]),
+            "valuation_mismatches": diagnostics["valuation"]["mismatches"],
+            "validation_scope": (
+                "metadata_and_frozen_evidence"
+                if request.validate_only
+                else "full_row_level"
+            ),
+            "export_engine": (
+                "none_validate_only"
+                if request.validate_only
+                else "compiled_csharp_stream_v2"
+            ),
+            "input_hash_mode": (
+                "strict_rehash" if request.compute_hash else "frozen_observation"
+            ),
+            "output_hashes": not request.validate_only,
+            "stale_temporary_directories_removed": stale_removed,
+            "stage_timings_seconds": {
+                key: round(value, 6) for key, value in stage_timings.items()
+            },
+            "elapsed_seconds": round(time.perf_counter() - started_perf, 6),
         }
         manifest.update(
             {
@@ -1567,6 +1779,20 @@ def normalize_pre_plabacom_hourly(
                     "git": capture_git_provenance(root),
                     "root": str(root),
                     "hash_inputs": request.compute_hash,
+                    "input_hash_mode": (
+                        "strict_rehash"
+                        if request.compute_hash
+                        else "frozen_observation"
+                    ),
+                    "output_hashes": not request.validate_only,
+                    "access_export_engine": (
+                        "none_validate_only"
+                        if request.validate_only
+                        else "compiled_csharp_stream_v2"
+                    ),
+                    "stage_timings_seconds": {
+                        key: round(value, 6) for key, value in stage_timings.items()
+                    },
                     "no_resampling": True,
                 },
             }
@@ -1586,6 +1812,20 @@ def normalize_pre_plabacom_hourly(
                     "git": capture_git_provenance(root),
                     "root": str(root),
                     "hash_inputs": request.compute_hash,
+                    "input_hash_mode": (
+                        "strict_rehash"
+                        if request.compute_hash
+                        else "frozen_observation"
+                    ),
+                    "output_hashes": not request.validate_only,
+                    "access_export_engine": (
+                        "none_validate_only"
+                        if request.validate_only
+                        else "compiled_csharp_stream_v2"
+                    ),
+                    "stage_timings_seconds": {
+                        key: round(value, 6) for key, value in stage_timings.items()
+                    },
                     "no_resampling": True,
                 },
             }

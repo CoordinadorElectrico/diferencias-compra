@@ -223,8 +223,9 @@ def register_pre_plabacom_hourly_command(app: typer.Typer) -> None:
             typer.Option(
                 "--hash-inputs/--sin-hash-inputs",
                 help=(
-                    "Verifica SHA-256 contra la evidencia y calcula hashes de "
-                    "outputs; puede tardar en Access grandes."
+                    "Recalcula SHA-256 de los Access contra la evidencia. "
+                    "Úselo solo para una corrida forense; los outputs siempre "
+                    "se hashean."
                 ),
             ),
         ] = False,
@@ -232,7 +233,10 @@ def register_pre_plabacom_hourly_command(app: typer.Typer) -> None:
             bool,
             typer.Option(
                 "--validate-only",
-                help="Valida completamente sin publicar los tres Parquet.",
+                help=(
+                    "Preflight rápido de rutas, contratos y evidencia temporal "
+                    "congelada; no exporta filas ni publica Parquet."
+                ),
             ),
         ] = False,
         threads: Annotated[
@@ -290,6 +294,8 @@ def register_pre_plabacom_hourly_command(app: typer.Typer) -> None:
             ("Hora 25", "hour_25_count"),
             ("Placeholders cero", "zero_placeholder_ordinals"),
             ("Advertencias", "warnings"),
+            ("Motor Access", "export_engine"),
+            ("Duración (s)", "elapsed_seconds"),
         ):
             value = result.periodo if key == "periodo" else summary.get(key)
             table.add_row(label, str(value))
