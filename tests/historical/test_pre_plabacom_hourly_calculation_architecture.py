@@ -91,6 +91,21 @@ def test_methodology_declares_hourly_calculation_contract() -> None:
         "source_distributor": "CGE DISTRIBUCION",
         "output_distributor": "CGE_R",
     }
+    assert payload["contract_policy"]["direct_supplier_allocations"] == [
+        {
+            "policy_id": "fro_coel_enel_g_202406_v1",
+            "periods": ["202406"],
+            "source_owner": "ENEL_GENERACION",
+            "source_description": "FRONTEL-COELCHA",
+            "source_key": "FRO_COEL_ENEL_G",
+            "output_distributor": "COELCHA",
+            "supplier": "ENEL_GENERACION",
+            "synthetic_codigo_cne": "HIST_DIRECT_FRO_COEL_ENEL_G",
+            "rationale": (
+                "source_identifies_supplier_without_abc_contract_split_dimension"
+            ),
+        }
+    ]
     assert payload["contract_policy"]["modern_regimes_inherit_cge_zone"] is False
 
 

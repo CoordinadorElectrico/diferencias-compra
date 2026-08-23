@@ -16,10 +16,13 @@ from diferencias_compra.historical.hourly_calculation.engine import (
     _balance_group_key_sql,
     _contract_output_distributor_sql,
     _contract_proration_driver_month,
+    build_contract_results,
     build_contracts,
+    create_supplier_table,
 )
 from diferencias_compra.historical.hourly_calculation.models import (
     HOURLY_STAGE_ORDER,
+    HourlyCalculationError,
 )
 
 PRIMARY_HEADERS = (
@@ -151,6 +154,24 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
                 "source_distributor": "CGE DISTRIBUCION",
                 "output_distributor": "CGE_R",
             },
+            "direct_supplier_allocations": [
+                {
+                    "policy_id": "fro_coel_enel_g_202406_v1",
+                    "periods": ["202406"],
+                    "source_owner": "ENEL_GENERACION",
+                    "source_description": "FRONTEL-COELCHA",
+                    "source_key": "FRO_COEL_ENEL_G",
+                    "output_distributor": "COELCHA",
+                    "supplier": "ENEL_GENERACION",
+                    "synthetic_codigo_cne": (
+                        "HIST_DIRECT_FRO_COEL_ENEL_G"
+                    ),
+                    "rationale": (
+                        "source_identifies_supplier_without_abc_"
+                        "contract_split_dimension"
+                    ),
+                }
+            ],
             "modern_regimes_inherit_cge_zone": False,
         },
         "calculation": {
@@ -755,3 +776,167 @@ def test_full_pipeline_publishes_cge_reconversion_as_cge_r(
     assert row["distribuidora_fuente"] == "CGE DISTRIBUCION"
     assert row["distribuidora"] == "CGE_R"
     assert row["grupo_balance_key"] == "CGE_R_B"
+
+
+def _create_contract_result_tables_for_direct_test(
+    connection: duckdb.DuckDBPyConnection,
+    *,
+    include_unknown_orphan: bool = False,
+) -> None:
+    connection.execute("CREATE SCHEMA hourly_silver")
+    connection.execute("CREATE SCHEMA hourly_gold")
+    connection.execute("CREATE SCHEMA gold")
+    connection.execute(
+        """
+        CREATE TABLE hourly_silver.contracts AS
+        SELECT
+            '202406'::VARCHAR AS periodo, 2024::INTEGER AS anio,
+            6::INTEGER AS mes, 'D1'::VARCHAR AS distribuidora,
+            'L1'::VARCHAR AS licitacion, 'A1'::VARCHAR AS adjudicataria,
+            'SUP1'::VARCHAR AS suministrador_actual_fuente,
+            'SUP1'::VARCHAR AS suministrador_actual_efectivo,
+            1::BIGINT AS codigo_coordinado_suministrador,
+            'Supplier One S.A.'::VARCHAR AS razon_social_suministrador,
+            '1-9'::VARCHAR AS rut_suministrador,
+            'SUP1'::VARCHAR AS nombre_corto_suministrador,
+            'BASE'::VARCHAR AS tipo_bloque, 'B1'::VARCHAR AS bloque,
+            'A'::VARCHAR AS bloque2, 'C1'::VARCHAR AS codigo_cne,
+            '2024-01-01'::VARCHAR AS vigencia_inicio,
+            '2024-12-31'::VARCHAR AS vigencia_fin,
+            ''::VARCHAR AS zona_cge, ''::VARCHAR AS reconversion,
+            'SUM_D_A'::VARCHAR AS grupo_fuente,
+            'SUM_D_A'::VARCHAR AS grupbalance,
+            'SUM_D_A'::VARCHAR AS grupo_balance_key,
+            100.0::DOUBLE AS energia_mensual_mwh,
+            100.0::DOUBLE AS energia_prorrata_mwh,
+            1::BIGINT AS fila_origen, 'fixture'::VARCHAR AS archivo_origen,
+            100.0::DOUBLE AS energia_total_grupo_balance_mwh,
+            1.0::DOUBLE AS prorrata_grupo_balance
+        """
+    )
+    rows = [
+        (
+            "202406", "SUM_D_A", "A", "SUM_D_A", "K1", "fixture", "",
+            10.0, 100.0, 10.0, 80.0,
+        ),
+        (
+            "202406", "ENEL_GENERACION", "E", "ENEL_GENERACION",
+            "FRO_COEL_ENEL_G", "FRONTEL-COELCHA", "SUR",
+            20.0, 200.0, 21.0, 170.0,
+        ),
+    ]
+    if include_unknown_orphan:
+        rows.append(
+            (
+                "202406", "UNKNOWN", "E", "UNKNOWN", "UNKNOWN_KEY",
+                "UNKNOWN", "SUR", 1.0, 10.0, 1.0, 8.0,
+            )
+        )
+    connection.execute(
+        """
+        CREATE TABLE hourly_silver.base_purchase (
+            periodo VARCHAR, grupo_balance_key VARCHAR, sistema VARCHAR,
+            propietario VARCHAR, clave VARCHAR, descripcion VARCHAR, zona VARCHAR,
+            energia_retiro_ref_kwh DOUBLE, valor_retiro_ref_clp DOUBLE,
+            energia_compra_nudo_kwh DOUBLE, valor_compra_nudo_clp DOUBLE
+        )
+        """
+    )
+    connection.executemany(
+        "INSERT INTO hourly_silver.base_purchase VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        rows,
+    )
+    create_supplier_table(
+        connection,
+        [
+            (2024, "SUP1", 1, "Supplier One S.A.", "1-9", "SUP1", "fixture"),
+            (
+                2024, "ENEL_GENERACION", 2, "Enel Generacion Chile S.A.",
+                "2-7", "ENEL_GENERACION", "fixture",
+            ),
+        ],
+    )
+
+
+def _direct_allocation_fixture() -> list[dict[str, object]]:
+    return [
+        {
+            "policy_id": "fro_coel_enel_g_202406_v1",
+            "periods": ["202406"],
+            "source_owner": "ENEL_GENERACION",
+            "source_description": "FRONTEL-COELCHA",
+            "source_key": "FRO_COEL_ENEL_G",
+            "output_distributor": "COELCHA",
+            "supplier": "ENEL_GENERACION",
+            "synthetic_codigo_cne": "HIST_DIRECT_FRO_COEL_ENEL_G",
+        }
+    ]
+
+
+def test_direct_supplier_allocation_resolves_only_exact_historical_signature(
+    tmp_path: Path,
+) -> None:
+    connection = duckdb.connect()
+    try:
+        _create_contract_result_tables_for_direct_test(connection)
+        report = build_contract_results(
+            connection,
+            periodo="202406",
+            contract_output=tmp_path / "contracts.parquet",
+            supplier_output=tmp_path / "suppliers.parquet",
+            report_output=tmp_path / "coverage.json",
+            energy_tolerance_kwh=0.01,
+            money_tolerance_clp=0.01,
+            direct_supplier_allocations=_direct_allocation_fixture(),
+        )
+        direct = connection.execute(
+            """
+            SELECT distribuidora, nombre_corto_suministrador, sistema,
+                   codigo_cne, energia_retiro_contrato_kwh,
+                   valor_compra_contrato_clp, prorrata_fuente_agregada
+            FROM hourly_gold.contract_results
+            WHERE codigo_cne = 'HIST_DIRECT_FRO_COEL_ENEL_G'
+            """
+        ).fetchone()
+    finally:
+        connection.close()
+
+    assert report["summary"]["status"] == "ok"
+    assert report["coverage"]["base_groups_without_active_contract"] == 0
+    assert report["coverage"]["direct_supplier_matched_policies"] == 1
+    assert direct == (
+        "COELCHA",
+        "ENEL_GENERACION",
+        "E",
+        "HIST_DIRECT_FRO_COEL_ENEL_G",
+        20.0,
+        170.0,
+        1.0,
+    )
+
+
+def test_direct_supplier_allocation_does_not_hide_other_positive_orphans(
+    tmp_path: Path,
+) -> None:
+    connection = duckdb.connect()
+    try:
+        _create_contract_result_tables_for_direct_test(
+            connection, include_unknown_orphan=True
+        )
+        try:
+            build_contract_results(
+                connection,
+                periodo="202406",
+                contract_output=tmp_path / "contracts.parquet",
+                supplier_output=tmp_path / "suppliers.parquet",
+                report_output=tmp_path / "coverage.json",
+                energy_tolerance_kwh=0.01,
+                money_tolerance_clp=0.01,
+                direct_supplier_allocations=_direct_allocation_fixture(),
+            )
+        except HourlyCalculationError as exc:
+            assert "cobertura contractual horaria" in str(exc).lower()
+        else:
+            raise AssertionError("Un orphan económico no configurado debe fallar.")
+    finally:
+        connection.close()

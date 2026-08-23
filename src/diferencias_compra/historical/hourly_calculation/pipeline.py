@@ -254,11 +254,17 @@ def calculate_pre_plabacom_hourly(
                 "contract_results",
                 lambda: build_contract_results(
                     connection,
+                    periodo=request.periodo,
                     contract_output=outputs.contract_results,
                     supplier_output=outputs.supplier_results,
                     report_output=outputs.contract_results_report,
                     energy_tolerance_kwh=request.energy_abs_tolerance_kwh,
                     money_tolerance_clp=request.money_abs_tolerance_clp,
+                    direct_supplier_allocations=list(
+                        methodology.get("contract_policy", {}).get(
+                            "direct_supplier_allocations", []
+                        )
+                    ),
                 ),
             )
             run_stage(

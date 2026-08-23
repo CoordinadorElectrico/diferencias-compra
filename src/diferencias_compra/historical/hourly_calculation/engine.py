@@ -1332,15 +1332,154 @@ def _contract_output_distributor_sql(alias: str = "c") -> str:
     )
 
 
+def _create_direct_supplier_allocations(
+    connection: duckdb.DuckDBPyConnection,
+    *,
+    periodo: str,
+    allocations: list[dict[str, Any]] | None,
+) -> int:
+    connection.execute("DROP TABLE IF EXISTS input_direct_supplier_allocations")
+    connection.execute(
+        """
+        CREATE TEMP TABLE input_direct_supplier_allocations (
+            policy_id VARCHAR,
+            periodo VARCHAR,
+            source_owner VARCHAR,
+            source_description VARCHAR,
+            source_key VARCHAR,
+            output_distributor VARCHAR,
+            supplier VARCHAR,
+            synthetic_codigo_cne VARCHAR
+        )
+        """
+    )
+    rows: list[tuple[str, ...]] = []
+    seen: set[tuple[str, str, str, str]] = set()
+    for raw in allocations or []:
+        periods = {str(item).strip() for item in raw.get("periods", [])}
+        if periodo not in periods:
+            continue
+        required = (
+            "policy_id",
+            "source_owner",
+            "source_description",
+            "source_key",
+            "output_distributor",
+            "supplier",
+            "synthetic_codigo_cne",
+        )
+        values = {name: str(raw.get(name, "")).strip() for name in required}
+        missing = [name for name, value in values.items() if not value]
+        if missing:
+            raise HourlyCalculationError(
+                "Asignación directa histórica incompleta: "
+                f"missing={missing!r}, row={raw!r}."
+            )
+        identity = (
+            periodo,
+            values["source_owner"].upper(),
+            values["source_description"].upper(),
+            values["source_key"].upper(),
+        )
+        if identity in seen:
+            raise HourlyCalculationError(
+                "Asignación directa histórica duplicada para la misma firma: "
+                f"{identity!r}."
+            )
+        seen.add(identity)
+        rows.append(
+            (
+                values["policy_id"],
+                periodo,
+                values["source_owner"],
+                values["source_description"],
+                values["source_key"],
+                values["output_distributor"],
+                values["supplier"],
+                values["synthetic_codigo_cne"],
+            )
+        )
+    if rows:
+        connection.executemany(
+            "INSERT INTO input_direct_supplier_allocations VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            rows,
+        )
+    return len(rows)
+
+
 def build_contract_results(
     connection: duckdb.DuckDBPyConnection,
     *,
+    periodo: str,
     contract_output: Path,
     supplier_output: Path,
     report_output: Path,
     energy_tolerance_kwh: float,
     money_tolerance_clp: float,
+    direct_supplier_allocations: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
+    direct_policy_count = _create_direct_supplier_allocations(
+        connection,
+        periodo=periodo,
+        allocations=direct_supplier_allocations,
+    )
+    direct_match_sql = """
+        b.periodo = a.periodo
+        AND UPPER(strip_accents(TRIM(CAST(b.propietario AS VARCHAR))))
+            = UPPER(strip_accents(TRIM(a.source_owner)))
+        AND UPPER(strip_accents(TRIM(CAST(b.descripcion AS VARCHAR))))
+            = UPPER(strip_accents(TRIM(a.source_description)))
+        AND UPPER(strip_accents(TRIM(CAST(b.clave AS VARCHAR))))
+            = UPPER(strip_accents(TRIM(a.source_key)))
+    """
+
+    connection.execute("DROP TABLE IF EXISTS hourly_silver.direct_supplier_base")
+    connection.execute(
+        f"""
+        CREATE TABLE hourly_silver.direct_supplier_base AS
+        SELECT
+            b.periodo,
+            a.policy_id,
+            a.output_distributor,
+            a.supplier,
+            a.synthetic_codigo_cne,
+            UPPER(TRIM(CAST(b.propietario AS VARCHAR))) AS source_owner,
+            CAST(b.sistema AS VARCHAR) AS sistema,
+            COUNT(*) AS source_rows,
+            SUM(b.energia_retiro_ref_kwh) AS energia_retiro_ref_kwh,
+            SUM(b.valor_retiro_ref_clp) AS valor_retiro_ref_clp,
+            SUM(b.energia_compra_nudo_kwh) AS energia_compra_nudo_kwh,
+            SUM(b.valor_compra_nudo_clp) AS valor_compra_nudo_clp
+        FROM hourly_silver.base_purchase AS b
+        INNER JOIN input_direct_supplier_allocations AS a
+          ON {direct_match_sql}
+        GROUP BY
+            b.periodo, a.policy_id, a.output_distributor, a.supplier,
+            a.synthetic_codigo_cne,
+            UPPER(TRIM(CAST(b.propietario AS VARCHAR))), b.sistema
+        """
+    )
+
+    connection.execute("DROP TABLE IF EXISTS hourly_silver.base_group_system_regular")
+    connection.execute(
+        f"""
+        CREATE TABLE hourly_silver.base_group_system_regular AS
+        SELECT
+            b.periodo,
+            b.grupo_balance_key,
+            b.sistema,
+            SUM(b.energia_retiro_ref_kwh) AS energia_retiro_ref_kwh,
+            SUM(b.valor_retiro_ref_clp) AS valor_retiro_ref_clp,
+            SUM(b.energia_compra_nudo_kwh) AS energia_compra_nudo_kwh,
+            SUM(b.valor_compra_nudo_clp) AS valor_compra_nudo_clp
+        FROM hourly_silver.base_purchase AS b
+        LEFT JOIN input_direct_supplier_allocations AS a
+          ON {direct_match_sql}
+        WHERE a.policy_id IS NULL
+        GROUP BY b.periodo, b.grupo_balance_key, b.sistema
+        """
+    )
+
     connection.execute("DROP TABLE IF EXISTS hourly_silver.base_group_system")
     connection.execute(
         """
@@ -1358,10 +1497,35 @@ def build_contract_results(
         """
     )
 
+    direct_matched_policies = int(
+        _scalar(
+            connection,
+            "SELECT COUNT(DISTINCT policy_id) FROM hourly_silver.direct_supplier_base",
+        )
+        or 0
+    )
+    direct_missing_supplier = int(
+        _scalar(
+            connection,
+            """
+            SELECT COUNT(*)
+            FROM hourly_silver.direct_supplier_base AS d
+            LEFT JOIN input_supplier_mapping AS s
+              ON UPPER(TRIM(d.supplier))
+               = UPPER(TRIM(s.suministrador_actual_informado))
+            WHERE s.codigo_coordinado IS NULL OR s.nombre_corto IS NULL
+            """,
+        )
+        or 0
+    )
+    unmatched_direct_policies = max(
+        0, direct_policy_count - direct_matched_policies
+    )
+
     base_without_contract = connection.execute(
         f"""
         SELECT COUNT(*)
-        FROM hourly_silver.base_group_system AS b
+        FROM hourly_silver.base_group_system_regular AS b
         LEFT JOIN (
             SELECT DISTINCT grupo_balance_key
             FROM hourly_silver.contracts
@@ -1384,7 +1548,7 @@ def build_contract_results(
         ) AS c
         LEFT JOIN (
             SELECT DISTINCT grupo_balance_key
-            FROM hourly_silver.base_group_system
+            FROM hourly_silver.base_group_system_regular
         ) AS b USING (grupo_balance_key)
         WHERE b.grupo_balance_key IS NULL
         """
@@ -1393,7 +1557,7 @@ def build_contract_results(
     base_without_contract_samples = connection.execute(
         """
         SELECT b.*
-        FROM hourly_silver.base_group_system AS b
+        FROM hourly_silver.base_group_system_regular AS b
         LEFT JOIN (
             SELECT DISTINCT grupo_balance_key
             FROM hourly_silver.contracts
@@ -1407,13 +1571,27 @@ def build_contract_results(
         "schema_version": 1,
         "artifact_type": "pre_plabacom_hourly_contract_results_coverage",
         "status": (
-            "PASS" if int(base_without_contract or 0) == 0 else "FAIL"
+            "PASS"
+            if int(base_without_contract or 0) == 0
+            and direct_missing_supplier == 0
+            and unmatched_direct_policies == 0
+            else "FAIL"
         ),
         "summary": {
             "status": (
-                "ok" if int(base_without_contract or 0) == 0 else "fail"
+                "ok"
+                if int(base_without_contract or 0) == 0
+                and direct_missing_supplier == 0
+                and unmatched_direct_policies == 0
+                else "fail"
             ),
-            "critical_errors": int(int(base_without_contract or 0) > 0),
+            "critical_errors": sum(
+                (
+                    int(int(base_without_contract or 0) > 0),
+                    int(direct_missing_supplier > 0),
+                    int(unmatched_direct_policies > 0),
+                )
+            ),
             "warnings": int(int(contracts_without_base or 0) > 0),
             "records": 0,
         },
@@ -1422,13 +1600,32 @@ def build_contract_results(
                 base_without_contract or 0
             ),
             "contract_groups_without_base": int(contracts_without_base or 0),
+            "direct_supplier_policy_count": direct_policy_count,
+            "direct_supplier_matched_policies": direct_matched_policies,
+            "direct_supplier_unmatched_policies": unmatched_direct_policies,
+            "direct_supplier_missing_supplier_identity": direct_missing_supplier,
         },
+        "direct_supplier_policy": (
+            "exact_source_signature_to_supplier_prorrata_one_v1"
+        ),
         "base_groups_without_contract_sample": base_without_contract_samples,
+        "direct_supplier_sample": connection.execute(
+            """
+            SELECT
+                policy_id, output_distributor, supplier, synthetic_codigo_cne,
+                sistema, source_rows, energia_retiro_ref_kwh,
+                valor_retiro_ref_clp, energia_compra_nudo_kwh,
+                valor_compra_nudo_clp
+            FROM hourly_silver.direct_supplier_base
+            ORDER BY policy_id, sistema
+            LIMIT 30
+            """
+        ).fetchall(),
     }
     write_json(report_output, coverage_report)
-    if int(base_without_contract or 0):
+    if coverage_report["summary"]["critical_errors"]:
         raise HourlyCalculationError(
-            "Existen grupos horarios con economía y sin contratos activos. "
+            "La cobertura contractual horaria no pasó. "
             f"Revise {report_output}."
         )
 
@@ -1478,7 +1675,7 @@ def build_contract_results(
             MAX(c.energia_total_grupo_balance_mwh)
                 AS energia_total_grupo_balance_mwh,
             SUM(c.prorrata_grupo_balance) AS prorrata_fuente_agregada
-        FROM hourly_silver.base_group_system AS b
+        FROM hourly_silver.base_group_system_regular AS b
         INNER JOIN hourly_silver.contracts AS c
           ON b.periodo = c.periodo
          AND b.grupo_balance_key = c.grupo_balance_key
@@ -1510,6 +1707,53 @@ def build_contract_results(
             b.sistema
         """
     )
+
+    if direct_policy_count:
+        connection.execute(
+            """
+            INSERT INTO hourly_gold.contract_results
+            SELECT
+                d.periodo,
+                CAST(SUBSTR(d.periodo, 1, 4) AS INTEGER) AS anio,
+                CAST(SUBSTR(d.periodo, 5, 2) AS INTEGER) AS mes,
+                d.output_distributor AS distribuidora_fuente,
+                d.output_distributor AS distribuidora,
+                'HISTORICAL_DIRECT' AS licitacion,
+                d.supplier AS adjudicataria,
+                d.source_owner AS suministrador_actual_fuente,
+                d.supplier AS suministrador_actual_efectivo,
+                s.codigo_coordinado AS codigo_coordinado_suministrador,
+                s.razon_social AS razon_social_suministrador,
+                s.rut AS rut_suministrador,
+                s.nombre_corto AS nombre_corto_suministrador,
+                'DIRECT' AS tipo_bloque,
+                'DIRECT' AS bloque,
+                'DIRECT' AS bloque2,
+                d.synthetic_codigo_cne AS codigo_cne,
+                '' AS vigencia_inicio,
+                '' AS vigencia_fin,
+                '' AS zona_cge,
+                '' AS reconversion,
+                'DIRECT_SUPPLIER' AS grupo_fuente,
+                'DIRECT_SUPPLIER' AS grupbalance,
+                'DIRECT::' || d.synthetic_codigo_cne AS grupo_balance_key,
+                d.sistema,
+                d.energia_retiro_ref_kwh AS energia_retiro_contrato_kwh,
+                d.valor_retiro_ref_clp AS valor_retiro_contrato_clp,
+                d.energia_compra_nudo_kwh AS energia_compra_contrato_kwh,
+                d.valor_compra_nudo_clp AS valor_compra_contrato_clp,
+                d.valor_retiro_ref_clp - d.valor_compra_nudo_clp
+                    AS diferencia_compra_clp,
+                d.energia_retiro_ref_kwh / 1000.0 AS energia_mensual_mwh,
+                d.energia_retiro_ref_kwh / 1000.0
+                    AS energia_total_grupo_balance_mwh,
+                1.0 AS prorrata_fuente_agregada
+            FROM hourly_silver.direct_supplier_base AS d
+            INNER JOIN input_supplier_mapping AS s
+              ON UPPER(TRIM(d.supplier))
+               = UPPER(TRIM(s.suministrador_actual_informado))
+            """
+        )
 
     connection.execute("DROP TABLE IF EXISTS hourly_gold.supplier_results")
     connection.execute(
@@ -1584,5 +1828,9 @@ def build_contract_results(
         "coverage": {
             "base_groups_without_active_contract": int(base_without_contract or 0),
             "contract_groups_without_base": int(contracts_without_base or 0),
+            "direct_supplier_policy_count": direct_policy_count,
+            "direct_supplier_matched_policies": direct_matched_policies,
+            "direct_supplier_unmatched_policies": unmatched_direct_policies,
+            "direct_supplier_missing_supplier_identity": direct_missing_supplier,
         },
     }

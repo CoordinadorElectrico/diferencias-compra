@@ -50,6 +50,17 @@ contract_policy:
     source_group: CGE_R_B
     source_distributor: CGE DISTRIBUCION
     output_distributor: CGE_R
+  direct_supplier_allocations:
+  - policy_id: fro_coel_enel_g_202406_v1
+    periods:
+    - '202406'
+    source_owner: ENEL_GENERACION
+    source_description: FRONTEL-COELCHA
+    source_key: FRO_COEL_ENEL_G
+    output_distributor: COELCHA
+    supplier: ENEL_GENERACION
+    synthetic_codigo_cne: HIST_DIRECT_FRO_COEL_ENEL_G
+    rationale: source_identifies_supplier_without_abc_contract_split_dimension
   cge_zone_semantics: historical_north_south_licitations
   modern_regimes_inherit_cge_zone: false
 baseline:
