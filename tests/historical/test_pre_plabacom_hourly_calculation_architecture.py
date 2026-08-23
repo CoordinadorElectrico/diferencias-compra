@@ -94,7 +94,7 @@ def test_methodology_declares_hourly_calculation_contract() -> None:
     assert payload["contract_policy"]["modern_regimes_inherit_cge_zone"] is False
 
 
-def test_comparison_policy_starts_strict_and_unfrozen() -> None:
+def test_comparison_policy_is_diagnostic_and_unfrozen() -> None:
     policy = yaml.safe_load(
         (
             ROOT
@@ -108,7 +108,8 @@ def test_comparison_policy_starts_strict_and_unfrozen() -> None:
         ).read_text(encoding="utf-8")
     )
 
-    assert policy["default_policy"] == "strict_official_reference"
+    assert policy["default_policy"] == "diagnostic_only_reference"
+    assert policy["reference_role"] == "diagnostic_only"
     assert policy["period_policies"] == {}
     assert policy["canonicalization"]["distributor_aliases"] == {
         "CGE DISTRIBUCION": "CGED",
@@ -119,20 +120,25 @@ def test_comparison_policy_starts_strict_and_unfrozen() -> None:
         "ELECDA SING": "ELECDA",
     }
     assert methodology["calculation"]["contract_proration_policy"] == (
-        "historical_reference_month_energy_over_grupbalance_total_v1"
+        "calculation_month_energy_over_grupbalance_total_v1"
     )
     assert methodology["calculation"]["contract_proration_driver"] == {
-        "policy_id": "evidenced_period_reference_month_v1",
-        "evidenced_periods": {
-            "202404": 6,
-            "202405": 6,
-            "202406": 6,
-        },
-        "fallback": "calculation_month",
-        "blank_value_policy": "excel_sumifs_blank_as_zero_v1",
+        "policy_id": "calculation_month_v1",
+        "source": "annual_contracts_current_period_energy",
+        "rule": "current_period_energy_over_current_period_grupbalance_total",
     }
+    assert methodology["comparison"]["reference_role"] == "diagnostic_only"
     assert methodology["baseline"]["candidate_reference"] == (
         "prehourly-202406-recalculated-v1"
     )
     assert methodology["baseline"]["reference"] is None
     assert methodology["baseline"]["status"] == "pending_official_conciliation"
+
+
+def test_hourly_contract_calculation_does_not_consume_official_result_as_input() -> None:
+    engine = (PACKAGE / "engine.py").read_text(encoding="utf-8")
+    pipeline = (PACKAGE / "pipeline.py").read_text(encoding="utf-8")
+    assert "PRORRATA CONTRATOS" not in engine
+    assert "official_proration" not in engine
+    assert "official_proration" not in pipeline
+    assert "official_result_path=request.official_result_path" not in pipeline

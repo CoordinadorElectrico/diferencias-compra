@@ -156,16 +156,14 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
         "calculation": {
             "stage_order": list(HOURLY_STAGE_ORDER),
             "contract_proration_policy": (
-                "historical_reference_month_energy_over_grupbalance_total_v1"
+                "calculation_month_energy_over_grupbalance_total_v1"
             ),
             "contract_proration_driver": {
-                "policy_id": "evidenced_period_reference_month_v1",
-                "evidenced_periods": {
-                    "202404": 6,
-                    "202405": 6,
-                    "202406": 6,
-                },
-                "fallback": "calculation_month",
+                "policy_id": "calculation_month_v1",
+                "source": "annual_contracts_current_period_energy",
+                "rule": (
+                    "current_period_energy_over_current_period_grupbalance_total"
+                ),
             },
         },
         "comparison": {
@@ -174,6 +172,7 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
                 "config/historical/comparisons/"
                 "pre_plabacom_hourly_v1.yml"
             ),
+            "reference_role": "diagnostic_only",
         },
     }
     _write_yaml(
@@ -184,7 +183,8 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
         "schema_version": 1,
         "comparison_policy_id": "pre_plabacom_hourly_official_reference_v1",
         "regime_id": "pre_plabacom_hourly_v1",
-        "default_policy": "strict_official_reference",
+        "default_policy": "diagnostic_only_reference",
+        "reference_role": "diagnostic_only",
         "canonicalization": {
             "zone_prefixes": ["SISTEMA"],
             "distributor_aliases": {},
@@ -403,6 +403,41 @@ def test_full_hourly_calculation_reproduces_synthetic_official(
     assert row["diferencia_compra_clp"] == 20.0
 
 
+def test_official_differences_are_diagnostic_and_do_not_change_calculation(
+    tmp_path: Path,
+) -> None:
+    root, normalized, factor, official = _fixture(tmp_path)
+    workbook = load_workbook(official)
+    primary = workbook["RESULTADOS x CONTRATO"]
+    secondary = workbook["INFORME"]
+    primary["E2"] = 999.0
+    secondary["C2"] = 999.0
+    workbook.save(official)
+    workbook.close()
+
+    result = calculate_pre_plabacom_hourly(
+        HourlyCalculationRequest(
+            periodo="202405",
+            normalized_dir=normalized,
+            factor_loss_path=factor,
+            shared_root=root,
+            workspace_root=tmp_path / "workspace_diagnostic_reference",
+            official_result_path=official,
+            overwrite=True,
+        )
+    )
+
+    assert result.summary["status"] == "ok"
+    assert result.summary["warnings"] == 1
+    comparison = json.loads(
+        result.official_comparison_path.read_text(encoding="utf-8")
+    )
+    assert comparison["status"] == "DIFFERENCES_FOUND"
+    assert comparison["summary"]["critical_errors"] == 0
+    assert comparison["summary"]["warnings"] == 1
+    assert comparison["reference_role"] == "diagnostic_only"
+
+
 def test_validate_only_stops_before_base_and_comparison(tmp_path: Path) -> None:
     root, normalized, factor, official = _fixture(tmp_path)
     workspace = tmp_path / "workspace_validate"
@@ -490,14 +525,14 @@ def test_balance_group_key_resolves_only_confirmed_cge_reconversion() -> None:
 
 
 
-def test_contract_proration_driver_uses_june_for_evidenced_2024s1_periods() -> None:
-    assert _contract_proration_driver_month("202404") == 6
-    assert _contract_proration_driver_month("202405") == 6
+def test_contract_proration_driver_uses_calculation_month() -> None:
+    assert _contract_proration_driver_month("202404") == 4
+    assert _contract_proration_driver_month("202405") == 5
     assert _contract_proration_driver_month("202406") == 6
     assert _contract_proration_driver_month("202309") == 9
 
 
-def test_build_contracts_uses_june_driver_and_keeps_current_month_energy(
+def test_build_contracts_uses_current_month_energy_for_proration(
     tmp_path: Path,
 ) -> None:
     connection = duckdb.connect()
@@ -553,16 +588,16 @@ def test_build_contracts_uses_june_driver_and_keeps_current_month_energy(
 
     assert report["summary"]["status"] == "ok"
     assert report["policy"]["eligibility_energy_month"] == 5
-    assert report["policy"]["proration_driver_month"] == 6
+    assert report["policy"]["proration_driver_month"] == 5
     assert rows == [
-        ("C1", 90.0, 25.0, 0.25),
-        ("C2", 10.0, 75.0, 0.75),
+        ("C1", 90.0, 90.0, 0.9),
+        ("C2", 10.0, 10.0, 0.1),
     ]
 
 
 
 
-def test_build_contracts_treats_blank_june_driver_as_excel_sumifs_zero(
+def test_build_contracts_ignores_other_month_energy_for_proration(
     tmp_path: Path,
 ) -> None:
     connection = duckdb.connect()
@@ -619,10 +654,10 @@ def test_build_contracts_treats_blank_june_driver_as_excel_sumifs_zero(
     assert report["summary"]["status"] == "ok"
     assert report["checks"]["null_or_nonfinite_prorrata_rows"] == 0
     assert report["policy"]["eligibility_energy_month"] == 4
-    assert report["policy"]["proration_driver_month"] == 6
+    assert report["policy"]["proration_driver_month"] == 4
     assert rows == [
-        ("C1", 60.0, 0.0, 0.0),
-        ("C2", 40.0, 100.0, 1.0),
+        ("C1", 60.0, 60.0, 0.6),
+        ("C2", 40.0, 40.0, 0.4),
     ]
 
 

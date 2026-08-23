@@ -340,6 +340,7 @@ def load_methodology(path: Path) -> dict[str, Any]:
     expected_comparison = {
         "policy_id": "pre_plabacom_hourly_official_reference_v1",
         "policy_file": "config/historical/comparisons/pre_plabacom_hourly_v1.yml",
+        "reference_role": "diagnostic_only",
     }
     invalid_comparison = {
         key: {"observed": comparison.get(key), "expected": value}
@@ -376,16 +377,10 @@ def validate_parquet_columns(
     return sorted(columns)
 
 
-_PRORATION_DRIVER_MONTH_BY_PERIOD = {
-    "202404": 6,
-    "202405": 6,
-    "202406": 6,
-}
-
-
 def _contract_proration_driver_month(periodo: str) -> int:
+    """Return the calculation month used by the canonical contract proration."""
     _, calculation_month, _ = ensure_period(periodo)
-    return _PRORATION_DRIVER_MONTH_BY_PERIOD.get(periodo, calculation_month)
+    return calculation_month
 
 
 def validate_reference_schemas(

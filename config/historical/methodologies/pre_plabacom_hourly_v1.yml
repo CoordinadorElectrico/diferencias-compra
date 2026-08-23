@@ -74,16 +74,13 @@ calculation:
   retirement_value_policy: access_round_source_preserved_then_fr
   purchase_energy_policy: retirement_reference_times_loss_factor
   purchase_value_policy: purchase_energy_times_hourly_cmg
-  contract_proration_policy: historical_reference_month_energy_over_grupbalance_total_v1
+  contract_proration_policy: calculation_month_energy_over_grupbalance_total_v1
   contract_proration_driver:
-    policy_id: evidenced_period_reference_month_v1
-    evidenced_periods:
-      "202404": 6
-      "202405": 6
-      "202406": 6
-    fallback: calculation_month
-    blank_value_policy: excel_sumifs_blank_as_zero_v1
+    policy_id: calculation_month_v1
+    source: annual_contracts_current_period_energy
+    rule: current_period_energy_over_current_period_grupbalance_total
   contract_result_grain: distributor_supplier_system_codigo_cne
 comparison:
   policy_id: pre_plabacom_hourly_official_reference_v1
   policy_file: config/historical/comparisons/pre_plabacom_hourly_v1.yml
+  reference_role: diagnostic_only

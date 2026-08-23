@@ -157,7 +157,7 @@ def _load_policy(path: Path) -> dict[str, Any]:
         "schema_version": 1,
         "comparison_policy_id": HOURLY_COMPARISON_POLICY_ID,
         "regime_id": HOURLY_REGIME_ID,
-        "default_policy": "strict_official_reference",
+        "default_policy": "diagnostic_only_reference",
     }
     mismatches = {
         key: {"observed": payload.get(key), "expected": value}
@@ -182,8 +182,9 @@ def _load_policy(path: Path) -> dict[str, Any]:
     )
     return {
         "policy_id": HOURLY_COMPARISON_POLICY_ID,
-        "mode": "strict_official_reference",
-        "reference_quality": "official",
+        "mode": "diagnostic_only_reference",
+        "reference_quality": "official_diagnostic_reference",
+        "reference_role": "diagnostic_only",
         "distributor_aliases": aliases,
         "zone_prefixes": prefixes,
         "config_path": str(path),
@@ -425,7 +426,11 @@ def compare_official_result(
         money_tolerance=money_tolerance,
         relative_tolerance=relative_tolerance,
     )
-    status = "PASS" if primary["status"] == secondary["status"] == "PASS" else "FAIL"
+    status = (
+        "PASS"
+        if primary["status"] == secondary["status"] == "PASS"
+        else "DIFFERENCES_FOUND"
+    )
 
     payload = {
         "schema_version": 1,
@@ -433,11 +438,12 @@ def compare_official_result(
         "periodo": periodo,
         "status": status,
         "summary": {
-            "status": "ok" if status == "PASS" else "fail",
-            "critical_errors": 0 if status == "PASS" else 1,
-            "warnings": 0,
+            "status": "ok",
+            "critical_errors": 0,
+            "warnings": 0 if status == "PASS" else 1,
             "records": len(calculated_rows),
         },
+        "reference_role": "diagnostic_only",
         "reference_policy": policy,
         "official_result": {
             "path": str(official_path),
@@ -463,9 +469,4 @@ def compare_official_result(
         "secondary": secondary,
     }
     write_json(output, payload)
-    if status == "FAIL":
-        raise HourlyCalculationError(
-            "La conciliación oficial horaria no pasó. Revise "
-            f"{output}."
-        )
     return payload

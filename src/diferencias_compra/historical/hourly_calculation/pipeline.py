@@ -343,6 +343,7 @@ def calculate_pre_plabacom_hourly(
     manifest_payload = {
         "schema_version": 1,
         "artifact_type": "pre_plabacom_hourly_calculation_manifest",
+        "mode": mode,
         "periodo": request.periodo,
         "started_at_utc": started_at.isoformat(timespec="microseconds"),
         "finished_at_utc": utc_now().isoformat(timespec="microseconds"),
