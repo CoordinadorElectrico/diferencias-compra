@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -91,10 +92,17 @@ def test_dispatcher_manifest_contains_complete_plabacom_provenance(periodo: str)
     config_files = configuration["files"]
     assert config_files
     assert any(item["path"] == "config/regimes.yml" for item in config_files)
+    current_head = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
     for item in config_files:
         path = ROOT / item["path"]
         assert path.is_file()
-        assert item["sha256"] == _sha256(path)
+        assert isinstance(item["sha256"], str) and len(item["sha256"]) == 64
+        # Provenance histórica es evidencia inmutable: solo una ejecución hecha
+        # con el HEAD actual debe coincidir con la configuración actual.
+        if git["commit"] == current_head:
+            assert item["sha256"] == _sha256(path)
 
     inputs = provenance["inputs"]
     assert inputs["hash_algorithm"] == "sha256"

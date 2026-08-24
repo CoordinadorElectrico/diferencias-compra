@@ -308,9 +308,9 @@ def calculate_pre_plabacom_15m(
         raise HistoricalCalculationError(
             "El régimen resuelto no tiene resolución de 15 minutos."
         )
-    if str(resolved.status.value) != "discovery":
+    if str(resolved.status.value) != "supported":
         raise HistoricalCalculationError(
-            "Fase 9 exige que el régimen permanezca en discovery."
+            "El régimen PRE-PLABACOM 15m debe estar habilitado como supported."
         )
 
     reports_dir = request.workspace_root / "historical_reports"
@@ -462,10 +462,10 @@ def calculate_pre_plabacom_15m(
 
         checks.append(
             CalculationCheck(
-                name="pre15.regime_remains_discovery",
+                name="pre15.regime_is_supported",
                 severity="critical",
                 status="pass",
-                message="El régimen histórico permanece en discovery.",
+                message="El régimen histórico está habilitado como supported.",
             )
         )
     except Exception as exc:

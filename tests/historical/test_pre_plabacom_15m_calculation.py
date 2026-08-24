@@ -803,7 +803,7 @@ def test_pipeline_records_manifest_and_keeps_candidate_unfrozen(
         lambda *args, **kwargs: SimpleNamespace(
             regime_id=PRE15_REGIME_ID,
             resolution_minutes=15,
-            status=SimpleNamespace(value="discovery"),
+            status=SimpleNamespace(value="supported"),
         ),
     )
 

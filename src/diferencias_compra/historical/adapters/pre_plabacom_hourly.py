@@ -216,9 +216,9 @@ def _validate_request(request: PrePlabacomHourlyRequest, root: Path) -> None:
         raise HistoricalAdapterError(
             "El régimen resuelto no tiene resolución auténtica de 60 minutos."
         )
-    if resolved.status is not RegimeStatus.DISCOVERY:
+    if resolved.status is not RegimeStatus.SUPPORTED:
         raise HistoricalAdapterError(
-            "Fase 11 exige que el régimen horario permanezca en discovery."
+            "El régimen PRE-PLABACOM horario debe estar habilitado como supported."
         )
     if request.threads < 1 or request.threads > 8:
         raise HistoricalAdapterError("threads debe estar entre 1 y 8.")

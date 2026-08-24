@@ -156,7 +156,7 @@ def test_normalization_writes_canonical_parquets_and_manifest(tmp_path: Path) ->
     assert manifest["adapter"]["calculation_performed"] is False
     assert manifest["adapter"]["source_values_preserved"] is True
     assert manifest["selection"]["regime_id"] == "pre_plabacom_15m_v1"
-    assert manifest["selection"]["regime_status"] == "discovery"
+    assert manifest["selection"]["regime_status"] == "supported"
     assert manifest["temporal"]["identity"] == [
         "periodo",
         "intervalo_operacional",

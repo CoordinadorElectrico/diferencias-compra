@@ -11,6 +11,10 @@ from diferencias_compra.execution.current import (
     Report,
     render_current_pipeline_report,
 )
+from diferencias_compra.execution.historical import (
+    PrePlabacom15mPipeline,
+    PrePlabacomHourlyPipeline,
+)
 from diferencias_compra.execution.metadata import (
     capture_execution_start,
     finalize_execution_provenance,
@@ -55,6 +59,8 @@ class PipelineDispatcher:
         self.audit_enabled = audit_enabled
         configured = (
             {
+                "pre_plabacom_hourly_v1": PrePlabacomHourlyPipeline(),
+                "pre_plabacom_15m_v1": PrePlabacom15mPipeline(),
                 PLABACOM_REGIME_ID: CurrentPlabacomPipeline(),
             }
             if pipelines is None
@@ -125,6 +131,11 @@ def build_period(
     compute_hash: bool = False,
     fail_fast: bool = True,
     verbose: bool = True,
+    normalized_dir: Path | None = None,
+    factor_loss_path: Path | None = None,
+    official_result_path: Path | None = None,
+    workspace_root: Path | None = None,
+    threads: int = 2,
 ) -> Report:
     """Construye un período mediante el pipeline autorizado por su régimen."""
     request = CurrentPipelineRequest(
@@ -134,6 +145,11 @@ def build_period(
         compute_hash=compute_hash,
         fail_fast=fail_fast,
         verbose=verbose,
+        normalized_dir=normalized_dir,
+        factor_loss_path=factor_loss_path,
+        official_result_path=official_result_path,
+        workspace_root=workspace_root,
+        threads=threads,
     )
     return PipelineDispatcher.from_project(root).build(request)
 

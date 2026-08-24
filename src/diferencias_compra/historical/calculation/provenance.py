@@ -171,7 +171,7 @@ def build_execution_provenance(
         "baseline_reference": baseline_reference,
         "baseline_status": baseline_status,
         "resolution_minutes": 15,
-        "regime_effective_status": "discovery",
+        "regime_effective_status": "supported",
         "stage_order": stage_order,
         "software": capture_software_provenance(request.shared_root),
         "git": capture_git_provenance(request.shared_root),

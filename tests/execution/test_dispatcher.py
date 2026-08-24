@@ -13,12 +13,10 @@ from diferencias_compra.execution.dispatcher import (
 )
 from diferencias_compra.execution.models import (
     RegimeDefinition,
-    RegimeNotExecutableError,
     RegimeStatus,
     ResolvedRegime,
     SourceFamily,
 )
-from diferencias_compra.execution.resolver import RegimeResolver
 
 
 def _resolved(regime_id: str = "plabacom_15m_v1") -> ResolvedRegime:
@@ -97,22 +95,23 @@ def test_dispatcher_rejects_supported_regime_without_registered_pipeline() -> No
         dispatcher.build(CurrentPipelineRequest(periodo="202505"))
 
 
-@pytest.mark.parametrize("periodo", ("202406", "202407", "202504"))
-def test_dispatcher_blocks_discovery_regimes_before_pipeline_selection(
+@pytest.mark.parametrize(
+    ("periodo", "regime_id"),
+    (
+        ("202406", "pre_plabacom_hourly_v1"),
+        ("202407", "pre_plabacom_15m_v1"),
+        ("202504", "pre_plabacom_15m_v1"),
+    ),
+)
+def test_dispatcher_registers_supported_historical_pipelines(
     periodo: str,
+    regime_id: str,
 ) -> None:
     root = Path(__file__).resolve().parents[2]
-    pipeline = FakePipeline()
-    dispatcher = PipelineDispatcher(
-        resolver=RegimeResolver.from_project(root),
-        pipelines={"plabacom_15m_v1": pipeline},
-        audit_enabled=False,
-    )
-
-    with pytest.raises(RegimeNotExecutableError, match="discovery"):
-        dispatcher.build(CurrentPipelineRequest(periodo=periodo, root=root))
-
-    assert pipeline.calls == []
+    dispatcher = PipelineDispatcher.from_project(root)
+    resolved = dispatcher.resolver.resolve_for_execution(periodo)
+    assert resolved.regime_id == regime_id
+    assert regime_id in dispatcher.pipelines
 
 
 def test_dispatcher_wraps_selected_pipeline_with_auditable_metadata(
@@ -152,7 +151,7 @@ def test_dispatcher_wraps_selected_pipeline_with_auditable_metadata(
     pipeline = AuditedFakePipeline()
     @dataclass(frozen=True)
     class FakeAuditStart:
-    	root: Path
+        root: Path
 
 
     audit_start = FakeAuditStart(root=tmp_path)

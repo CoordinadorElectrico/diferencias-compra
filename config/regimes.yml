@@ -7,7 +7,7 @@ regimes:
     valid_to: "202406"
     source_family: pre_plabacom
     resolution_minutes: 60
-    status: discovery
+    status: supported
     description: "Balance de Energía PRE-PLABACOM con resolución horaria."
 
   - regime_id: pre_plabacom_15m_v1
@@ -15,7 +15,7 @@ regimes:
     valid_to: "202504"
     source_family: pre_plabacom
     resolution_minutes: 15
-    status: discovery
+    status: supported
     description: "Balance de Energía PRE-PLABACOM con resolución de 15 minutos."
 
   - regime_id: plabacom_15m_v1

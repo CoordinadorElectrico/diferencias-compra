@@ -13,7 +13,7 @@ from typing import Any
 import tomllib
 
 from diferencias_compra.config import find_project_root, load_yaml
-from diferencias_compra.execution.models import ResolvedRegime
+from diferencias_compra.execution.models import ResolvedRegime, SourceFamily
 from diferencias_compra.execution.registry import RegimeRegistry
 
 EXECUTION_METADATA_SCHEMA_VERSION = 1
@@ -73,39 +73,68 @@ def _iter_config_references(value: Any) -> list[str]:
     return references
 
 
-def _configuration_paths(root: Path, periodo: str) -> tuple[Path, ...]:
+def _configuration_paths(
+    root: Path,
+    periodo: str,
+    resolved: ResolvedRegime | None = None,
+) -> tuple[Path, ...]:
     period_path = root / "config" / "periods" / f"{periodo}.yml"
-    period = load_yaml(period_path)
 
-    try:
-        anio = int(period["anio"])
-        semestre = str(period["semestre"])
-    except (KeyError, TypeError, ValueError) as exc:
+    if period_path.is_file():
+        period = load_yaml(period_path)
+        try:
+            anio = int(period["anio"])
+            semestre = str(period["semestre"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ExecutionMetadataError(
+                f"No fue posible resolver año/semestre para provenance de {periodo}."
+            ) from exc
+
+        primary_paths = (
+            root / "config" / "base.yml",
+            period_path,
+            root / "config" / "calendars" / f"{anio}.yml",
+            root / "config" / "annual" / f"{anio}.yml",
+            root / "config" / "semesters" / f"{semestre}.yml",
+            root / "config" / "regimes.yml",
+        )
+        paths = set(primary_paths)
+        loaded_documents: list[dict[str, Any]] = [period]
+        for path in primary_paths:
+            if path == period_path:
+                continue
+            if path.exists() and path.suffix.lower() in {".yml", ".yaml"}:
+                loaded_documents.append(load_yaml(path))
+        for document in loaded_documents:
+            for reference in _iter_config_references(document):
+                paths.add(root / reference)
+    elif (
+        resolved is not None
+        and resolved.source_family is SourceFamily.PRE_PLABACOM
+    ):
+        year = int(periodo[:4])
+        semester = f"{year}S{1 if int(periodo[4:]) <= 6 else 2}"
+        paths = {
+            root / "config" / "base.yml",
+            root / "config" / "regimes.yml",
+            root / "config" / "annual" / f"{year}.yml",
+        }
+        semester_path = root / "config" / "semesters" / f"{semester}.yml"
+        if semester_path.is_file():
+            paths.add(semester_path)
+        historical_root = root / "config" / "historical"
+        for pattern in ("**/*.yml", "**/*.yaml", "**/*.csv"):
+            paths.update(path for path in historical_root.glob(pattern) if path.is_file())
+        annual_mappings = root / "config" / "mappings" / "annual"
+        paths.update(
+            path
+            for path in annual_mappings.glob(f"{year}*")
+            if path.is_file()
+        )
+    else:
         raise ExecutionMetadataError(
-            f"No fue posible resolver año/semestre para provenance de {periodo}."
-        ) from exc
-
-    primary_paths = (
-        root / "config" / "base.yml",
-        period_path,
-        root / "config" / "calendars" / f"{anio}.yml",
-        root / "config" / "annual" / f"{anio}.yml",
-        root / "config" / "semesters" / f"{semestre}.yml",
-        root / "config" / "regimes.yml",
-    )
-
-    paths = set(primary_paths)
-    loaded_documents: list[dict[str, Any]] = [period]
-
-    for path in primary_paths:
-        if path == period_path:
-            continue
-        if path.exists() and path.suffix.lower() in {".yml", ".yaml"}:
-            loaded_documents.append(load_yaml(path))
-
-    for document in loaded_documents:
-        for reference in _iter_config_references(document):
-            paths.add(root / reference)
+            f"No existe configuración mensual requerida: {period_path}."
+        )
 
     missing = sorted(path for path in paths if not path.is_file())
     if missing:
@@ -113,14 +142,17 @@ def _configuration_paths(root: Path, periodo: str) -> tuple[Path, ...]:
         raise ExecutionMetadataError(
             f"Faltan archivos de configuración requeridos para provenance: {rendered}."
         )
-
     return tuple(sorted(paths, key=lambda item: _relative_path(root, item)))
 
 
-def capture_configuration_provenance(periodo: str, root: Path) -> dict[str, Any]:
+def capture_configuration_provenance(
+    periodo: str,
+    root: Path,
+    resolved: ResolvedRegime | None = None,
+) -> dict[str, Any]:
     """Captura hashes de la configuración efectiva y un digest agregado estable."""
     files = []
-    for path in _configuration_paths(root, periodo):
+    for path in _configuration_paths(root, periodo, resolved):
         files.append(
             {
                 "path": _relative_path(root, path),
@@ -231,7 +263,9 @@ def capture_execution_start(
 ) -> ExecutionAuditStart:
     """Captura el contexto estático antes de ejecutar cualquier builder."""
     project_root = find_project_root(root)
-    configuration = capture_configuration_provenance(periodo, project_root)
+    configuration = capture_configuration_provenance(
+        periodo, project_root, resolved
+    )
     registry = RegimeRegistry.load(project_root)
     registry_path = registry.source_path or (project_root / "config" / "regimes.yml")
 

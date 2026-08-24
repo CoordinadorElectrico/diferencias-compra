@@ -52,6 +52,11 @@ class CurrentPipelineRequest:
     compute_hash: bool = False
     fail_fast: bool = True
     verbose: bool = True
+    normalized_dir: Path | None = None
+    factor_loss_path: Path | None = None
+    official_result_path: Path | None = None
+    workspace_root: Path | None = None
+    threads: int = 2
 
 
 @dataclass(frozen=True, slots=True)

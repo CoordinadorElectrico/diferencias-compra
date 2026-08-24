@@ -218,9 +218,9 @@ def _validate_regime(periodo: str, root: Path) -> tuple[Any, dict[str, Any]]:
         raise HistoricalAdapterError("La familia de fuente resuelta no es PRE-PLABACOM.")
     if resolved.resolution_minutes != 15:
         raise HistoricalAdapterError("El régimen resuelto no tiene resolución de 15 minutos.")
-    if resolved.status is not RegimeStatus.DISCOVERY:
+    if resolved.status is not RegimeStatus.SUPPORTED:
         raise HistoricalAdapterError(
-            "Fase 8 espera que el régimen histórico permanezca en estado discovery."
+            "El régimen PRE-PLABACOM 15m debe estar habilitado como supported."
         )
 
     registry = RegimeRegistry.load(root)
