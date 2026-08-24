@@ -407,6 +407,15 @@ def iter_path_values(value: Any, key_path: tuple[str, ...] = ()) -> Iterable[tup
     yield ".".join(key_path), value
 
 
+def logical_input_path(root: Path, path: Path) -> str:
+    """Devuelve la ruta lógica configurada sin resolver junctions/symlinks."""
+    candidate = path if path.is_absolute() else root / path
+    try:
+        return candidate.absolute().relative_to(root.absolute()).as_posix()
+    except ValueError:
+        return str(candidate.absolute())
+
+
 def add_file_fingerprint(
     *,
     root: Path,
@@ -415,8 +424,8 @@ def add_file_fingerprint(
     result: list[dict[str, Any]],
     required: bool = True,
 ) -> None:
-    resolved = path if path.is_absolute() else root / path
-    resolved = resolved.resolve()
+    candidate = path if path.is_absolute() else root / path
+    resolved = candidate.resolve()
 
     if not resolved.exists():
         if required:
@@ -431,7 +440,7 @@ def add_file_fingerprint(
     result.append(
         {
             "logical_name": logical_name,
-            "path": relative_path(root, resolved),
+            "path": logical_input_path(root, candidate),
             "size_bytes": resolved.stat().st_size,
             "sha256": sha256_file(resolved),
         }
@@ -458,7 +467,7 @@ def collect_inputs(cfg: ProjectConfig) -> list[dict[str, Any]]:
         add_file_fingerprint(
             root=root,
             logical_name=logical_name,
-            path=resolved,
+            path=path,
             result=result,
             required=True,
         )
@@ -478,11 +487,9 @@ def collect_inputs(cfg: ProjectConfig) -> list[dict[str, Any]]:
             if key in {"inputs", "mappings"}
         }
         for key_path, value in iter_path_values(filtered):
-            resolved = Path(value)
-            if not resolved.is_absolute():
-                resolved = (root / resolved).resolve()
-            else:
-                resolved = resolved.resolve()
+            configured = Path(value)
+            candidate = configured if configured.is_absolute() else root / configured
+            resolved = candidate.resolve()
 
             if resolved in seen:
                 continue
@@ -490,7 +497,7 @@ def collect_inputs(cfg: ProjectConfig) -> list[dict[str, Any]]:
             add_file_fingerprint(
                 root=root,
                 logical_name=f"{document_name}.{key_path}",
-                path=resolved,
+                path=candidate,
                 result=result,
                 required=True,
             )
