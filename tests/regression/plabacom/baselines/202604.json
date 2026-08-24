@@ -1,4 +1,10 @@
 {
+  "baseline_provenance": {
+    "baseline_reference": "v0.3.1",
+    "git_commit": "b2a0b7ffd968b21b6bbe535b7729bc26ced7cc47",
+    "git_dirty": false,
+    "git_tag": "v0.3.1"
+  },
   "baseline_schema_version": 1,
   "bronze": {
     "balance_valorizado_regulado_15min": {
@@ -485,12 +491,12 @@
           },
           "row_count": 26362644,
           "sums": {
-            "energia_compra_nudo_kwh": 2383949590.187251,
-            "energia_retiro_kwh": 9772972676.362415,
-            "energia_retiro_ref_kwh": 2342154798.0086603,
-            "valor_compra_nudo_clp": 89339383622.57265,
-            "valor_retiro_clp": 378900490934.8568,
-            "valor_retiro_ref_clp": 90390328001.55759
+            "energia_compra_nudo_kwh": 2383949590.1872435,
+            "energia_retiro_kwh": 9772972676.36265,
+            "energia_retiro_ref_kwh": 2342154798.00867,
+            "valor_compra_nudo_clp": 89339383622.5727,
+            "valor_retiro_clp": 378900490934.8595,
+            "valor_retiro_ref_clp": 90390328001.55716
           }
         },
         "schema": [
@@ -753,18 +759,18 @@
             "sistema": 6
           },
           "sums": {
-            "diferencia_compra_clp": 1050944378.9848706,
-            "energia_compra_contrato_kwh": 2383949590.187258,
-            "energia_compra_nudo_kwh": 86773116806.35283,
-            "energia_mensual_mwh": 1492843205156.9458,
-            "energia_retiro_contrato_kwh": 2342154798.0087934,
-            "energia_retiro_kwh": 358956931624.1152,
-            "energia_retiro_ref_kwh": 85236291078.75201,
-            "valor_compra_contrato_clp": 89339383622.57239,
-            "valor_compra_nudo_clp": 3313817933799.831,
-            "valor_retiro_clp": 14142516157378.19,
-            "valor_retiro_contrato_clp": 90390328001.56056,
-            "valor_retiro_ref_clp": 3351752397946.8906
+            "diferencia_compra_clp": 1050944378.9849145,
+            "energia_compra_contrato_kwh": 2383949590.1872096,
+            "energia_compra_nudo_kwh": 86773116806.33388,
+            "energia_mensual_mwh": 1492843205146.9114,
+            "energia_retiro_contrato_kwh": 2342154798.0086155,
+            "energia_retiro_kwh": 358956931623.9846,
+            "energia_retiro_ref_kwh": 85236291078.73944,
+            "valor_compra_contrato_clp": 89339383622.57391,
+            "valor_compra_nudo_clp": 3313817933799.481,
+            "valor_retiro_clp": 14142516157377.107,
+            "valor_retiro_contrato_clp": 90390328001.55496,
+            "valor_retiro_ref_clp": 3351752397947.745
           }
         },
         "schema": [
@@ -1157,11 +1163,11 @@
           },
           "row_count": 44,
           "sums": {
-            "diferencia_compra_clp": 1050944378.9848797,
+            "diferencia_compra_clp": 1050944378.9848998,
             "energia_compra_contrato_kwh": 2383949590.187297,
-            "energia_retiro_contrato_kwh": 2342154798.008651,
-            "valor_compra_contrato_clp": 89339383622.5727,
-            "valor_retiro_contrato_clp": 90390328001.55759
+            "energia_retiro_contrato_kwh": 2342154798.0086517,
+            "valor_compra_contrato_clp": 89339383622.57271,
+            "valor_retiro_contrato_clp": 90390328001.55757
           }
         },
         "schema": [
@@ -1301,11 +1307,11 @@
           },
           "row_count": 384,
           "sums": {
-            "diferencia_compra_clp": 1050944378.9848909,
+            "diferencia_compra_clp": 1050944378.9848857,
             "energia_compra_contrato_kwh": 2383949590.187297,
-            "energia_retiro_contrato_kwh": 2342154798.0086513,
+            "energia_retiro_contrato_kwh": 2342154798.008651,
             "valor_compra_contrato_clp": 89339383622.5727,
-            "valor_retiro_contrato_clp": 90390328001.55759
+            "valor_retiro_contrato_clp": 90390328001.55757
           }
         },
         "schema": [
@@ -1443,12 +1449,12 @@
           },
           "row_count": 3479,
           "sums": {
-            "diferencia_compra_clp": 1050944378.9848732,
+            "diferencia_compra_clp": 1050944378.984934,
             "energia_compra_contrato_kwh": 2383949590.1873026,
             "energia_mensual_mwh": 2386609.4574061357,
-            "energia_retiro_contrato_kwh": 2342154798.0086594,
-            "valor_compra_contrato_clp": 89339383622.57268,
-            "valor_retiro_contrato_clp": 90390328001.55782
+            "energia_retiro_contrato_kwh": 2342154798.0086584,
+            "valor_compra_contrato_clp": 89339383622.57263,
+            "valor_retiro_contrato_clp": 90390328001.55788
           }
         },
         "schema": [
@@ -1683,12 +1689,12 @@
           },
           "row_count": 31,
           "sums": {
-            "diferencia_compra_clp": 1050944378.9848764,
-            "energia_compra_contrato_kwh": 2383949590.1872973,
-            "energia_mensual_mwh": 2386609.4574061376,
-            "energia_retiro_contrato_kwh": 2342154798.008651,
-            "valor_compra_contrato_clp": 89339383622.57271,
-            "valor_retiro_contrato_clp": 90390328001.55759
+            "diferencia_compra_clp": 1050944378.9848799,
+            "energia_compra_contrato_kwh": 2383949590.1872964,
+            "energia_mensual_mwh": 2386609.457406137,
+            "energia_retiro_contrato_kwh": 2342154798.0086517,
+            "valor_compra_contrato_clp": 89339383622.57274,
+            "valor_retiro_contrato_clp": 90390328001.55762
           }
         },
         "schema": [
@@ -1786,12 +1792,12 @@
           },
           "row_count": 114,
           "sums": {
-            "diferencia_compra_clp": 1050944378.9848943,
-            "energia_compra_contrato_kwh": 2383949590.187297,
+            "diferencia_compra_clp": 1050944378.9849293,
+            "energia_compra_contrato_kwh": 2383949590.187295,
             "energia_mensual_mwh": 2386609.457406138,
             "energia_retiro_contrato_kwh": 2342154798.0086517,
-            "valor_compra_contrato_clp": 89339383622.57271,
-            "valor_retiro_contrato_clp": 90390328001.55762
+            "valor_compra_contrato_clp": 89339383622.57262,
+            "valor_retiro_contrato_clp": 90390328001.55754
           }
         },
         "schema": [
@@ -1931,11 +1937,11 @@
           },
           "row_count": 44,
           "sums": {
-            "diferencia_compra_clp": 1050944378.9848833,
+            "diferencia_compra_clp": 1050944378.9849001,
             "energia_compra_contrato_kwh": 2383949590.187297,
-            "energia_retiro_contrato_kwh": 2342154798.008651,
+            "energia_retiro_contrato_kwh": 2342154798.0086513,
             "valor_compra_contrato_clp": 89339383622.57271,
-            "valor_retiro_contrato_clp": 90390328001.5576
+            "valor_retiro_contrato_clp": 90390328001.55759
           }
         },
         "schema": [
@@ -2056,11 +2062,11 @@
           },
           "row_count": 6,
           "sums": {
-            "diferencia_compra_clp": 1050944378.9848961,
-            "energia_compra_contrato_kwh": 2383949590.187297,
-            "energia_retiro_contrato_kwh": 2342154798.008649,
-            "valor_compra_contrato_clp": 89339383622.57263,
-            "valor_retiro_contrato_clp": 90390328001.55766
+            "diferencia_compra_clp": 1050944378.9848627,
+            "energia_compra_contrato_kwh": 2383949590.187298,
+            "energia_retiro_contrato_kwh": 2342154798.00865,
+            "valor_compra_contrato_clp": 89339383622.57266,
+            "valor_retiro_contrato_clp": 90390328001.55765
           }
         },
         "schema": [
@@ -2182,12 +2188,12 @@
           },
           "row_count": 30,
           "sums": {
-            "diferencia_compra_clp": 1050944378.9849161,
-            "energia_compra_contrato_kwh": 2383949590.187297,
+            "diferencia_compra_clp": 1050944378.9848531,
+            "energia_compra_contrato_kwh": 2383949590.187296,
             "energia_mensual_mwh": 2386609.4574061385,
-            "energia_retiro_contrato_kwh": 2342154798.0086513,
-            "valor_compra_contrato_clp": 89339383622.57268,
-            "valor_retiro_contrato_clp": 90390328001.55759
+            "energia_retiro_contrato_kwh": 2342154798.0086527,
+            "valor_compra_contrato_clp": 89339383622.57277,
+            "valor_retiro_contrato_clp": 90390328001.55757
           }
         },
         "schema": [
@@ -2297,24 +2303,24 @@
       }
     },
     "path": "warehouse/monthly/2026/202604/diferencias_compra_202604.duckdb",
-    "size_bytes": 1570516992
+    "size_bytes": 1561604096
   },
   "identity": {
     "anio": 2026,
-    "captured_at": "2026-08-15T20:37:28-04:00",
-    "git_commit": "0abc767282c942077b17c74a30f6887d73caec6a",
+    "captured_at": "2026-08-24T15:35:45-04:00",
+    "git_commit": "b2a0b7ffd968b21b6bbe535b7729bc26ced7cc47",
     "git_dirty": false,
-    "git_tag": null,
+    "git_tag": "v0.3.1",
     "mes": 4,
-    "package_version": "0.1.0",
+    "package_version": "0.3.9",
     "periodo": "202604",
     "python_version": "3.12.3",
     "semestre": "2026S1"
   },
   "informational_sizes_bytes": {
-    "duckdb": 1570516992,
+    "duckdb": 1561604096,
     "review_manifest": 7846,
-    "review_xlsx": 994610
+    "review_xlsx": 994853
   },
   "inputs": [
     {
@@ -2609,12 +2615,10 @@
         "artifacts": 1,
         "checks": 6,
         "critical_errors": 0,
-        "finished_at": "2026-08-15T20:20:05",
         "mes": 4,
         "output_path": "publish\\monthly\\2026\\202604\\reporte_diferencias_compra_202604_revision.xlsx",
         "periodo": "202604",
         "sheets": 8,
-        "started_at": "2026-08-15T20:19:20",
         "status": "ok",
         "warnings": 0
       },
@@ -2848,7 +2852,7 @@
         "zoom_scale": 80
       }
     ],
-    "size_bytes": 994610
+    "size_bytes": 994853
   },
   "silver": {
     "balance_regulado_mapeado_15min": {
@@ -2861,8 +2865,8 @@
         },
         "row_count": 6315960,
         "sums": {
-          "energia_retiro_kwh": 2342154798.008651,
-          "valor_retiro_clp": 90390328001.55748
+          "energia_retiro_kwh": 2342154798.0086446,
+          "valor_retiro_clp": 90390328001.55783
         }
       },
       "path": "data/silver/monthly/2026/202604/balance_regulado_mapeado_15min.parquet",
@@ -3013,7 +3017,7 @@
           "type": "large_string"
         }
       ],
-      "size_bytes": 66071781
+      "size_bytes": 66159211
     },
     "base_compra_grupo_15min": {
       "metrics": {
@@ -3028,11 +3032,11 @@
         },
         "row_count": 26362644,
         "sums": {
-          "energia_compra_nudo_kwh": 2383949590.1872697,
-          "energia_retiro_kwh": 9772972676.36233,
-          "energia_retiro_ref_kwh": 2342154798.008657,
-          "valor_retiro_clp": 378900490934.85925,
-          "valor_retiro_ref_clp": 90390328001.55725
+          "energia_compra_nudo_kwh": 2383949590.1872616,
+          "energia_retiro_kwh": 9772972676.362429,
+          "energia_retiro_ref_kwh": 2342154798.0086446,
+          "valor_retiro_clp": 378900490934.85645,
+          "valor_retiro_ref_clp": 90390328001.55737
         }
       },
       "path": "data/silver/monthly/2026/202604/base_compra_grupo_15min.parquet",
@@ -3333,7 +3337,7 @@
           "type": "large_string"
         }
       ],
-      "size_bytes": 579931317
+      "size_bytes": 581849470
     },
     "cobertura_contratos_balance": {
       "metrics": {

@@ -8,7 +8,7 @@ from typing import Any
 
 from diferencias_compra.execution.dispatcher import build_period
 
-PERIODS = ("202505", "202509", "202512", "202604", "202606")
+PERIODS = ("202505", "202509", "202512", "202601", "202602", "202603", "202604", "202605", "202606")
 PRIVATE_ENV = "DIFCOMPRA_RUN_PRIVATE_REGRESSION"
 ROOT = Path(__file__).resolve().parents[3]
 BASELINE_DIR = ROOT / "tests" / "regression" / "plabacom" / "baselines"
