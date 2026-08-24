@@ -33,7 +33,7 @@ def _options() -> dict[str, TyperOption]:
 def test_hourly_historical_adapter_command_is_registered() -> None:
     group = _historical_group()
     assert "normalizar-pre-horario" in group.commands
-    assert "calcular-pre-horario" not in group.commands
+    assert "calcular-pre-horario" in group.commands
 
 
 def test_hourly_adapter_requires_explicit_sources_evidence_and_output() -> None:
