@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "diferencias-compra"
-version = "0.3.1"
+version = "0.3.9"
 description = "Automatización trazable y auditable del cálculo mensual de Diferencias por Compra."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -36,6 +36,9 @@ difcompra = "diferencias_compra.cli:app"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"diferencias_compra.historical.adapters" = ["resources/*.ps1"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
@@ -44,3 +47,10 @@ target-version = "py312"
 python_version = "3.12"
 strict = true
 warn_unused_configs = true
+
+[tool.pytest.ini_options]
+markers = [
+    "private_regression: regresión productiva PLABACOM que requiere outputs y datos corporativos locales",
+    "private_historical_regression: regresión PRE-PLABACOM histórica que requiere evidencia corporativa externa congelada",
+    "private_hourly_temporal_regression: regresión temporal horaria que requiere evidencia Access externa congelada",
+]

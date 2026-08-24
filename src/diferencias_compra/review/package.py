@@ -10,6 +10,18 @@ from diferencias_compra.config import ProjectConfig, load_project_config
 from diferencias_compra.review.report import build_review_report
 
 
+def _direct_legacy_execution_marker() -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "entrypoint": "direct_legacy",
+        "complete": False,
+        "message": (
+            "Paquete construido mediante comandos directos anteriores al dispatcher; "
+            "no existe una selección integral de pipeline registrada para esta ejecución."
+        ),
+    }
+
+
 DEFAULT_REVIEW_REPORT_FILENAME_TEMPLATE = (
     "reporte_diferencias_compra_{periodo}_revision.xlsx"
 )
@@ -606,6 +618,7 @@ controlado, con manifest y checksums para trazabilidad de publicación.
                     "audit.audit_cuadres_gold",
                 ],
             },
+            "execution_provenance": _direct_legacy_execution_marker(),
             "report_summary": report_summary,
             "report_sheets": report_sheets,
             "report_checks": report_checks,
@@ -886,6 +899,95 @@ controlado, con manifest y checksums para trazabilidad de publicación.
             "excel_report": self.excel_report_payload,
         }
 
+
+
+def _resolve_package_report_path(root: Path, value: Any) -> Path:
+    path = Path(str(value))
+    return path if path.is_absolute() else root / path
+
+
+def _sha256_path(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def _human_size_bytes(size_bytes: int) -> str:
+    value = float(size_bytes)
+    units = ("B", "KB", "MB", "GB", "TB")
+    for unit in units:
+        if value < 1024 or unit == units[-1]:
+            return f"{int(value)} {unit}" if unit == "B" else f"{value:.2f} {unit}"
+        value /= 1024
+    return f"{size_bytes} B"
+
+
+def _relative_package_path(root: Path, path: Path) -> str:
+    try:
+        return str(path.resolve().relative_to(root.resolve()))
+    except ValueError:
+        return str(path.resolve())
+
+
+def attach_execution_provenance_to_package(
+    package_report: dict[str, Any],
+    provenance: dict[str, Any],
+    *,
+    root: Path,
+) -> None:
+    """Incorpora provenance al manifest existente y mantiene checksums coherentes."""
+    summary = package_report.get("summary", {})
+    if not isinstance(summary, dict):
+        raise ValueError("El reporte de review no contiene summary válido.")
+
+    manifest_path = _resolve_package_report_path(root, summary.get("manifest_path"))
+    checksums_path = _resolve_package_report_path(root, summary.get("checksums_path"))
+    report_path = _resolve_package_report_path(root, summary.get("report_path"))
+    readme_path = _resolve_package_report_path(root, summary.get("readme_path"))
+
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"No existe manifest de revisión: {manifest_path}")
+
+    with manifest_path.open("r", encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    if not isinstance(manifest, dict):
+        raise ValueError("El manifest de revisión debe contener un objeto JSON raíz.")
+
+    manifest["execution_provenance"] = provenance
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2, default=str),
+        encoding="utf-8",
+    )
+
+    checksum_sources = (report_path, manifest_path, readme_path)
+    checksum_lines = [
+        f"{_sha256_path(path)}  {_relative_package_path(root, path)}"
+        for path in checksum_sources
+        if path.is_file()
+    ]
+    checksums_path.write_text("\n".join(checksum_lines) + "\n", encoding="utf-8")
+
+    artifacts = package_report.get("artifacts", [])
+    if not isinstance(artifacts, list):
+        return
+
+    paths_by_logical_name = {
+        "review_report_excel": report_path,
+        "manifest": manifest_path,
+        "checksums": checksums_path,
+        "readme": readme_path,
+    }
+    for artifact in artifacts:
+        if not isinstance(artifact, dict):
+            continue
+        path = paths_by_logical_name.get(str(artifact.get("logical_name")))
+        if path is None or not path.is_file():
+            continue
+        artifact["size_bytes"] = path.stat().st_size
+        artifact["size_human"] = _human_size_bytes(path.stat().st_size)
+        artifact["sha256"] = _sha256_path(path)
 
 def build_review_package(
     periodo: str,

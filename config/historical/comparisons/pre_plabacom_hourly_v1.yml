@@ -1,0 +1,16 @@
+schema_version: 1
+comparison_policy_id: pre_plabacom_hourly_official_reference_v1
+regime_id: pre_plabacom_hourly_v1
+default_policy: diagnostic_only_reference
+canonicalization:
+  zone_prefixes:
+    - "SISTEMA"
+  distributor_aliases:
+    "CGE DISTRIBUCION": "CGED"
+    "EMELECTRIC": "CGED_EX_EMELECTRIC"
+    "EMETAL": "CGED_EX_EMETAL"
+    "ENELSA": "CONAFE_EX_ENELSA"
+    "LUZ OSORNO": "LUZOSORNO"
+    "ELECDA SING": "ELECDA"
+reference_role: diagnostic_only
+period_policies: {}

@@ -1,0 +1,55 @@
+schema_version: 1
+contract_id: canonical_interval_v1
+kind: canonical
+role: interval_core
+regime_id: null
+resolution_minutes: null
+exhaustive_source_schema: false
+column_matching: exact
+fields:
+  - name: periodo
+    required: true
+    unit: null
+    semantic: Periodo operacional YYYYMM.
+    canonical_name: periodo
+  - name: intervalo_operacional
+    required: true
+    unit: null
+    semantic: Correlativo operacional del intervalo dentro del periodo.
+    canonical_name: intervalo_operacional
+  - name: resolution_minutes
+    required: true
+    unit: min
+    semantic: Duracion nominal del intervalo operacional en minutos.
+    canonical_name: resolution_minutes
+  - name: energia_intervalo_kwh
+    required: true
+    unit: kWh
+    semantic: Energia integral correspondiente al intervalo operacional.
+    canonical_name: energia_intervalo_kwh
+  - name: cmg_intervalo_clp_kwh
+    required: true
+    unit: CLP/kWh
+    semantic: Costo marginal aplicable al intervalo operacional.
+    canonical_name: cmg_intervalo_clp_kwh
+  - name: valor_intervalo_clp
+    required: true
+    unit: CLP
+    semantic: Valor monetario fuente asociado al intervalo operacional.
+    canonical_name: valor_intervalo_clp
+key_roles:
+  temporal:
+    - periodo
+    - intervalo_operacional
+provenance:
+  status: confirmed_architecture
+  phases:
+    - 6
+  evidence:
+    - phase6_gate.json
+    - reuse_decision.json
+  evidence_package_sha256: "ecd15dec99d4380de6880b822bb71f302e263bdbd2e19a90c753f301532f4704"
+compatibility:
+  plabacom_15m_v1:
+    intervalo_operacional_from: cuarto_hora
+    resolution_minutes: 15

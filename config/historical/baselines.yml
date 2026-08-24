@@ -1,0 +1,39 @@
+schema_version: 1
+baselines:
+  pre15-202504-recalculated-v1:
+    status: frozen
+    baseline_kind: recalculated
+    regime_id: pre_plabacom_15m_v1
+    adapter_id: pre_plabacom_15m_adapter_v1
+    pipeline_id: pre_plabacom_15m_calculation_v1
+    methodology_id: diferencias_compra_pre_plabacom_15m_v1
+    comparison_policy_id: pre_plabacom_15m_official_reference_v1
+    resolution_minutes: 15
+    software_commit: 4a44592b909d707e40297309a85ffaa0494de06a
+    periods:
+    - '202504'
+    - '202502'
+    missing_required_cmg_keys: 0
+    evidence_package_sha256: a09e4fecd299df4f727c5a31166b92e800dff7ead33d6af0da4f513a873cf5e1
+    tolerances:
+      energy_abs_kwh: 0.01
+      money_abs_clp: 0.01
+      relative: 1.0e-10
+    reference_policies:
+      '202502':
+        accepted_status: PASS_WITH_BOUNDED_LEGACY_VARIANCE
+        limits:
+          max_abs_delta_primary_clp: 10000.0
+          max_abs_delta_secondary_clp: 10000.0
+          max_affected_keys_primary: 200
+          max_affected_keys_secondary: 100
+        mode: bounded_legacy_variance
+        official_sha256: 42f96c6bc7bd2393ffdc708064d6dea88f407822432afec521e6bd30b8d0215d
+        variance_id: pre15-202502-bounded-purchase-valuation-v1
+      '202504':
+        accepted_status: PASS_WITH_KNOWN_REFERENCE_DEFECT
+        baseline_source: recalculated_result
+        defect_id: pre15-202504-powerpivot-hour25-filter-v1
+        mode: known_defective_official_reference
+        official_sha256: 92f9e351d733b70e97767e4eec6368bdfc8ec85470dd71693ae03c4c481baf79
+    private_evidence_root_env: DIFCOMPRA_PHASE9_EVIDENCE_ROOT

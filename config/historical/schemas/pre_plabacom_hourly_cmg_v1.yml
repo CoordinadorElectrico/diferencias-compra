@@ -1,0 +1,61 @@
+schema_version: 1
+contract_id: pre_plabacom_hourly_cmg_v1
+kind: source
+role: cmg
+regime_id: pre_plabacom_hourly_v1
+resolution_minutes: 60
+exhaustive_source_schema: false
+column_matching: case_insensitive
+fields:
+- name: Hora_Mensual
+  required: true
+  unit: null
+  semantic: Correlativo horario operacional del periodo.
+  canonical_name: intervalo_operacional
+- name: CalendarioDia
+  required: true
+  unit: null
+  semantic: Dia civil auxiliar observado en la fuente CMg.
+  canonical_name: null
+- name: Hora
+  required: true
+  unit: null
+  semantic: Hora civil auxiliar; puede contener Hora 25 en retraso de reloj.
+  canonical_name: null
+- name: CMG_PESO_KWH
+  required: true
+  unit: CLP/kWh
+  semantic: Costo marginal horario del intervalo operacional.
+  canonical_name: cmg_intervalo_clp_kwh
+- name: ID_Fechakey
+  required: false
+  unit: null
+  semantic: Campo observado en el schema Access 202406; sin semantica canonica asignada
+    en Fase 7.
+  canonical_name: null
+- name: nombre_barra
+  required: true
+  unit: null
+  semantic: Barra CMg observada y utilizada como dimension exacta de lookup horario.
+  canonical_name: null
+key_roles:
+  temporal:
+  - Hora_Mensual
+  lookup:
+  - Hora_Mensual
+  - nombre_barra
+provenance:
+  status: confirmed
+  phases:
+  - 6
+  observed_periods:
+  - '202406'
+  - '202404'
+  evidence:
+  - access_discovery_202406.json
+  - manual_observations.json
+  - phase6_gate.json
+  evidence_package_sha256: ecd15dec99d4380de6880b822bb71f302e263bdbd2e19a90c753f301532f4704
+  observed_source_field_count: 6
+compatibility:
+  lookup_dimension_source_field: nombre_barra

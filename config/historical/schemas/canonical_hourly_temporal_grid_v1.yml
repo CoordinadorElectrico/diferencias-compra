@@ -1,0 +1,60 @@
+schema_version: 1
+contract_id: canonical_hourly_temporal_grid_v1
+kind: canonical
+role: hourly_temporal_grid
+regime_id: null
+resolution_minutes: 60
+exhaustive_source_schema: false
+column_matching: exact
+fields:
+  - name: periodo
+    required: true
+    unit: null
+    semantic: Periodo operacional YYYYMM observado en la fuente.
+    canonical_name: periodo
+  - name: intervalo_ordinal
+    required: true
+    unit: null
+    semantic: Correlativo operacional horario preservado sin remuestreo.
+    canonical_name: intervalo_ordinal
+  - name: duration_minutes
+    required: true
+    unit: min
+    semantic: Duracion autentica del intervalo; debe ser exactamente 60 minutos.
+    canonical_name: duration_minutes
+  - name: civil_day_key
+    required: false
+    unit: null
+    semantic: Identificador civil auxiliar observado; no integra la llave economica.
+    canonical_name: civil_day_key
+  - name: civil_hour
+    required: false
+    unit: null
+    semantic: Hora civil auxiliar observada; puede incluir Hora 25.
+    canonical_name: civil_hour
+  - name: civil_timestamp_key
+    required: false
+    unit: null
+    semantic: Clave civil auxiliar para auditar repeticiones u omisiones.
+    canonical_name: civil_timestamp_key
+key_roles:
+  temporal:
+    - periodo
+    - intervalo_ordinal
+provenance:
+  status: confirmed_architecture
+  phases:
+    - 6
+    - 10
+  evidence:
+    - phase6_gate.json
+    - hourly_model.json
+    - reuse_decision.json
+  evidence_package_sha256: "ecd15dec99d4380de6880b822bb71f302e263bdbd2e19a90c753f301532f4704"
+compatibility:
+  source_index: Hora_Mensual
+  civil_time_is_auxiliary: true
+  no_calendar_boundaries: true
+  no_resampling: true
+  clock_forward_representation: full_operational_grid_with_zero_placeholder
+  clock_forward_placeholder_preserves_ordinal: true

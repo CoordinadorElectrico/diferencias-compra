@@ -1,25 +1,335 @@
+<div align="center">
+
 # Diferencias por Compra
 
-Automatización técnica, reproducible y auditable para procesar insumos, construir la base mensual de cálculo de Diferencias por Compra, ejecutar validaciones, generar resultados económicos y producir paquetes mensuales de revisión para retiros regulados en distribución.
+### Automatización multi-régimen, reproducible y auditable para el cálculo mensual de Diferencias por Compra
 
-El proyecto implementa una arquitectura por capas sobre Python, Parquet y DuckDB. La DuckDB mensual funciona como motor interno de cálculo, trazabilidad y auditoría. El entregable estándar se genera como paquete mensual controlado en `publish/`, compuesto por Excel de revisión, manifest, checksums SHA-256 y README operativo.
+**Python 3.12 · DuckDB · Polars · Parquet · Typer · Excel · GitHub Actions**
+
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](#15-instalación-para-desarrollo)
+[![DuckDB](https://img.shields.io/badge/DuckDB-motor%20analítico-FFF000)](#4-arquitectura)
+[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](#19-calidad)
+[![Release](https://img.shields.io/badge/release-v0.3.9-1F6FEB)](#1-estado-de-la-versión)
+
+`raw → bronze → silver → gold → reports → review`
+
+**Estado documentado: v0.3.9 — consolidación multi-régimen previa al cierre v0.4.0**
+
+</div>
 
 ---
 
-## Vista rápida
+## Visión general
 
-| Elemento | Descripción |
+`diferencias-compra` automatiza el procesamiento, cálculo, auditoría y publicación de **Diferencias por Compra para retiros regulados en distribución**, preservando trazabilidad desde los archivos de entrada hasta los resultados económicos y sus evidencias de ejecución.
+
+El proyecto fue diseñado para resolver dos necesidades simultáneas:
+
+1. **operar el proceso vigente con PLABACOM sin alterar el comportamiento productivo ya validado**;
+2. **recalcular períodos históricos anteriores a PLABACOM**, aun cuando cambien el formato de los insumos o la resolución temporal, manteniendo la misma lógica económica canónica.
+
+La arquitectura separa explícitamente:
+
+- selección de régimen;
+- adaptación de fuentes;
+- normalización temporal;
+- cálculo económico;
+- reporting;
+- auditoría;
+- provenance;
+- regresión.
+
+Los resultados históricos oficiales pueden utilizarse como **referencia diagnóstica posterior**, pero **nunca como input ni como objetivo de ajuste del algoritmo**.
+
+---
+
+## 1. Estado de la versión
+
+| Capacidad | Estado en v0.3.9 |
 | --- | --- |
-| Motor interno | DuckDB mensual en `warehouse/` |
-| Formato técnico interno | Parquet |
-| Entregable estándar | Paquete mensual de revisión en `publish/` |
-| Comando de publicación | `difcompra construir-paquete-revision` |
-| Flujo de datos | `raw → bronze → silver → gold → reports → review` |
-| Llave temporal operacional | `Cuarto de Hora` / `cuarto_hora` |
-| Calendario operacional | `config/calendars/YYYY.yml` |
-| Objetivo | Cálculo reproducible, auditable y apto para revisión profesional |
+| Pipeline productivo PLABACOM 15 min | Implementado y protegido por regresión |
+| PRE-PLABACOM 15 min | Implementado |
+| PRE-PLABACOM horario | Implementado |
+| Dispatcher multi-régimen `construir-periodo` | Implementado |
+| Selección de régimen por `config/regimes.yml` | Implementada |
+| Calendario operacional / DST | Implementado |
+| Reporting PLABACOM | Congelado como contrato productivo |
+| Reporting histórico por manifest | Implementado |
+| Provenance y SHA-256 | Implementados |
+| Regresión pública sin datos corporativos | Implementada |
+| Regresión privada con corpus congelado | Implementada |
+| Paquete mensual de revisión PLABACOM | Implementado |
+| CI de calidad y smoke tests | Implementado |
 
-Flujo mensual recomendado:
+> **v0.3.9 es una versión de consolidación previa al cierre de v0.4.0.**  
+> El cálculo multi-régimen ya se encuentra integrado y regresionado; permanecen tareas finales de endurecimiento, distribución y cierre formal de producto antes de declarar v0.4.0.
+
+---
+
+## 2. Regímenes soportados
+
+La selección del régimen se resuelve mediante configuración versionada en:
+
+```text
+config/regimes.yml
+```
+
+No se decide mediante fechas dispersas dentro de adapters o builders.
+
+Las fronteras operacionales validadas son:
+
+| Período representativo | Régimen | Resolución | Pipeline |
+| --- | --- | ---: | --- |
+| `202406` | PRE-PLABACOM horario | 60 min | `pre_plabacom_hourly_calculation_v1` |
+| `202407` | PRE-PLABACOM 15 min | 15 min | `pre_plabacom_15m_calculation_v1` |
+| `202504` | PRE-PLABACOM 15 min | 15 min | `pre_plabacom_15m_calculation_v1` |
+| `202505` | PLABACOM | 15 min | `current_plabacom_v1` |
+
+La frontera exacta entre regímenes forma parte del contrato de configuración y de la suite de regresión.
+
+### 2.1 Principio económico común
+
+Los distintos regímenes pueden cambiar en:
+
+- formato físico de los archivos;
+- nombres de columnas;
+- resolución temporal;
+- mecanismo de normalización;
+- disponibilidad de metadata;
+- forma de representar reportes históricos.
+
+No cambia silenciosamente la lógica económica central de Diferencias por Compra.
+
+```text
+fuentes del régimen
+        ↓
+adapter / normalización
+        ↓
+modelo canónico
+        ↓
+referenciación + pérdidas + CMg
+        ↓
+asignación contractual
+        ↓
+valorización
+        ↓
+Diferencias por Compra
+        ↓
+auditoría + reporting + provenance
+```
+
+---
+
+## 3. Regla contractual de retiros regulados
+
+Para retiros regulados ordinarios, los grupos `SUM_*` representan agrupaciones contractuales asociadas a los suministradores y licitaciones de una distribuidora.
+
+La asignación normal utiliza sus bloques contractuales:
+
+```text
+A
+B
+C
+```
+
+y la prorrata correspondiente al **mismo período calculado**.
+
+### Casos históricos directos
+
+Existen retiros históricos especiales —principalmente reconversiones— cuya propia fuente identifica directamente al generador/suministrador.
+
+En esos casos:
+
+```text
+retiro histórico explícito
+        ↓
+suministrador identificado en la fuente
+        ↓
+asignación 1:1
+        ↓
+contrato/codificación histórica controlada
+```
+
+No se inventa una distribución A/B/C cuando la fuente no contiene una dimensión que permita justificarla.
+
+Las excepciones históricas deben ser:
+
+- explícitas;
+- exactas;
+- auditables;
+- confinadas al régimen que las necesita;
+- fail-closed para cualquier firma no declarada.
+
+---
+
+## 4. Arquitectura
+
+```text
+                        ┌─────────────────────────┐
+                        │   config/regimes.yml    │
+                        └────────────┬────────────┘
+                                     │
+                                     ▼
+                          ┌────────────────────┐
+                          │ construir-periodo │
+                          │    dispatcher      │
+                          └─────────┬──────────┘
+                                    │
+             ┌──────────────────────┼──────────────────────┐
+             │                      │                      │
+             ▼                      ▼                      ▼
+   PRE-PLABACOM horario   PRE-PLABACOM 15 min        PLABACOM 15 min
+             │                      │                      │
+             ▼                      ▼                      ▼
+       adapter horario         adapter 15 min       pipeline vigente
+             │                      │                      │
+             └──────────────┬───────┴──────────────┬──────┘
+                            │                      │
+                            ▼                      ▼
+                    modelo normalizado       provenance
+                            │                      │
+                            ▼                      │
+                 cálculo y auditoría              │
+                            │                      │
+                            └──────────┬───────────┘
+                                       ▼
+                                    manifest
+                                       │
+                              ┌────────┴────────┐
+                              ▼                 ▼
+                           reports            review
+```
+
+Para PLABACOM, el flujo interno mantiene la arquitectura por capas:
+
+```text
+raw
+ ↓
+bronze
+ ↓
+silver
+ ↓
+gold
+ ↓
+reports
+ ↓
+review
+```
+
+La DuckDB mensual funciona como motor analítico interno de cálculo, auditoría y trazabilidad.
+
+---
+
+## 5. Dispatcher multi-régimen
+
+El entrypoint operacional unificado es:
+
+```cmd
+difcompra construir-periodo --periodo YYYYMM
+```
+
+El dispatcher resuelve:
+
+- régimen;
+- adapter;
+- pipeline;
+- metodología;
+- resolución temporal;
+- metadata;
+- provenance.
+
+La selección no depende de condiciones temporales codificadas dentro de adapters.
+
+### Resolver régimen sin ejecutar
+
+```cmd
+difcompra resolver-regimen --periodo 202406
+difcompra resolver-regimen --periodo 202504
+difcompra resolver-regimen --periodo 202505
+```
+
+### Ejecución PLABACOM
+
+```cmd
+difcompra construir-periodo --periodo 202505 --overwrite --hash-archivos
+```
+
+### Ejecución histórica
+
+Los regímenes históricos requieren sus artefactos normalizados y antecedentes explícitos:
+
+```cmd
+difcompra construir-periodo ^
+  --periodo 202406 ^
+  --normalized-dir RUTA_NORMALIZADA ^
+  --factor-perdida RUTA_FACTOR_PERDIDA ^
+  --official-result RUTA_RESULTADO_REFERENCIA ^
+  --workspace-root RUTA_WORKSPACE ^
+  --overwrite ^
+  --hash-archivos
+```
+
+`--official-result` se utiliza exclusivamente como referencia diagnóstica. Una diferencia contra ese archivo no redefine la metodología.
+
+---
+
+## 6. Reporting por régimen
+
+La capa de reporting se desacopla del origen físico mediante providers:
+
+```text
+CurrentResultProvider
+Historical15mResultProvider
+HistoricalHourlyResultProvider
+```
+
+### PLABACOM
+
+El workbook productivo PLABACOM constituye un contrato congelado.
+
+El reporting histórico no puede modificar silenciosamente:
+
+- hojas;
+- estructura;
+- contenido contractual;
+- comportamiento del workbook vigente.
+
+### Histórico
+
+Los providers históricos consumen:
+
+```text
+manifest de cálculo
+        +
+artefactos declarados por el manifest
+```
+
+No deben:
+
+```text
+abrir Access nuevamente;
+reconstruir Hora_Mensual;
+leer una ruta Bronze PLABACOM fija;
+usar un resultado oficial como input.
+```
+
+El workbook histórico estándar contiene:
+
+```text
+RESUMEN
+RESULTADOS x CONTRATO
+INFORME
+CONTROLES
+METADATA
+```
+
+Las diferencias de presentación respecto de PLABACOM son explícitas por régimen y están cubiertas por tests.
+
+---
+
+## 7. Flujo PLABACOM vigente
+
+El pipeline productivo conserva el flujo por capas:
 
 ```cmd
 difcompra inspeccionar-entradas --periodo 202601
@@ -31,126 +341,354 @@ difcompra construir-reportes --periodo 202601 --overwrite
 difcompra construir-paquete-revision --periodo 202601 --overwrite
 ```
 
----
+El flujo unificado puede ejecutarse mediante:
 
-## Tabla de contenidos
-
-1. [Resumen ejecutivo](#1-resumen-ejecutivo)
-2. [Estado actual del desarrollo](#2-estado-actual-del-desarrollo)
-3. [Arquitectura general](#3-arquitectura-general)
-4. [Principios de diseño](#4-principios-de-diseño)
-5. [Calendario operacional y cambio horario](#5-calendario-operacional-y-cambio-horario)
-6. [Stack técnico](#6-stack-técnico)
-7. [Estructura del repositorio](#7-estructura-del-repositorio)
-8. [Instalación y preparación del entorno](#8-instalación-y-preparación-del-entorno)
-9. [Configuración](#9-configuración)
-10. [Diccionarios maestros](#10-diccionarios-maestros)
-11. [Capas de datos](#11-capas-de-datos)
-12. [Modelo conceptual del cálculo](#12-modelo-conceptual-del-cálculo)
-13. [Fórmulas vigentes](#13-fórmulas-vigentes)
-14. [Capa bronze](#14-capa-bronze)
-15. [Capa silver](#15-capa-silver)
-16. [Capa gold](#16-capa-gold)
-17. [Capa reports](#17-capa-reports)
-18. [Capa review](#18-capa-review)
-19. [Objetos DuckDB esperados](#19-objetos-duckdb-esperados)
-20. [Comandos CLI](#20-comandos-cli)
-21. [Flujo mensual recomendado](#21-flujo-mensual-recomendado)
-22. [Outputs esperados](#22-outputs-esperados)
-23. [Evidencia de ejecución](#23-evidencia-de-ejecución)
-24. [Validaciones principales](#24-validaciones-principales)
-25. [Calidad de código y tests](#25-calidad-de-código-y-tests)
-26. [Política de versionamiento](#26-política-de-versionamiento)
-27. [Flujo Git recomendado](#27-flujo-git-recomendado)
-28. [Advertencias operativas](#28-advertencias-operativas)
-29. [Roadmap técnico](#29-roadmap-técnico)
-30. [Glosario](#30-glosario)
-
----
-
-## 1. Resumen ejecutivo
-
-Este repositorio automatiza el cálculo mensual de Diferencias por Compra para retiros regulados en distribución, con foco en trazabilidad, auditabilidad, reproducibilidad y control técnico.
-
-El flujo permite:
-
-- leer y validar insumos mensuales, semestrales y anuales;
-- transformar datos fuente a formatos técnicos eficientes;
-- aplicar diccionarios maestros y reglas controladas;
-- construir datos `bronze`, `silver` y `gold`;
-- calcular valorización de retiro, valorización de compra y diferencia económica;
-- generar una DuckDB mensual como motor interno de cálculo;
-- auditar energía, valorización, prorratas, cobertura temporal, cobertura contractual y consistencia de resultados;
-- generar vistas, reportes y exports controlados;
-- construir un paquete mensual de revisión en `publish/`;
-- tratar formalmente meses con cambio horario mediante calendario operacional versionado.
-
-La DuckDB mensual no se publica como entregable estándar. Se conserva como respaldo técnico interno. El paquete mensual de revisión contiene archivos livianos, controlados y verificables.
-
----
-
-## 2. Estado actual del desarrollo
-
-| Capa | Estado | Descripción |
-| --- | --- | --- |
-| `raw` | Definida | Conserva insumos fuente intactos. |
-| `bronze` | Implementada | Convierte insumos a Parquet, valida estructura inicial, calendario operacional y deja evidencia. |
-| `silver` | Implementada | Prepara datos de cálculo: contratos, balance mapeado, base de compra, cobertura y cruce CMg por `cuarto_hora`. |
-| `gold` | Implementada | Calcula base valorizada, vistas analíticas, auditoría integral y exports controlados. |
-| `reports` | Implementada | Genera reporte Excel formal desde resultados auditados. |
-| `review` | Implementada | Genera paquete mensual subible: Excel de revisión, manifest, checksums y README. |
-| `warehouse` | Implementado | Base DuckDB mensual con esquemas `silver`, `gold`, `audit` y `meta`. |
-| `tests` | Implementados | Tests para `gold`, `reports`, configuración de calendario y validaciones bronze de cambio horario. |
-
-### 2.1 Estado funcional v0.3.0
-
-La versión v0.3.0 incorpora soporte formal para calendario operacional de cambio horario en Chile.
-
-| Caso | Período | Resultado esperado | Estado |
-| --- | --- | --- | --- |
-| Mes normal 2026 | `202605` | `2976` cuartos de hora; `HORA` máxima CMg `24` | Validado |
-| Retraso de reloj | `202604` | `2884` cuartos de hora; `HORA = 25` permitida por calendario | Validado |
-| Adelanto de reloj | `202509` | `2876` cuartos de hora; hora civil omitida permitida por calendario | Validado |
-| Regresión histórica 2025 | `202505` a `202512` | Resultados iguales a respaldo histórico; `202509` detecta cambio horario | Validado |
-
----
-
-## 3. Arquitectura general
-
-```text
-Archivos fuente / insumos controlados
-        │
-        ▼
-data/raw
-        │
-        ▼
-data/bronze
-        │
-        ▼
-data/silver
-        │
-        ▼
-warehouse/monthly/{anio}/{periodo}/diferencias_compra_{periodo}.duckdb
-        │
-        ├── schema silver  → vistas sobre Parquet silver
-        ├── schema gold    → base valorizada y vistas analíticas
-        ├── schema audit   → cuadres y auditoría gold
-        └── schema meta    → metadata de ejecución
-        │
-        ├── data/gold/monthly/{anio}/{periodo}/exports
-        ├── reports/monthly/{anio}/{periodo}
-        └── publish/monthly/{anio}/{periodo}
+```cmd
+difcompra construir-periodo --periodo 202601 --overwrite --hash-archivos
 ```
 
-La DuckDB mensual se conserva como base interna de cálculo, trazabilidad y auditoría. No es el entregable estándar de publicación.
+---
 
-El paquete mensual de revisión se ubica en:
+## 8. Capas PLABACOM
+
+### `raw`
+
+Conserva los archivos fuente intactos.
+
+```text
+data/raw/
+```
+
+Regla:
+
+```text
+No modificar manualmente los archivos raw para satisfacer una validación.
+```
+
+### `bronze`
+
+Primera transformación técnica:
+
+- lectura y schema;
+- normalización controlada;
+- Parquet;
+- calendario operacional;
+- trazabilidad;
+- controles tempranos.
+
+### `silver`
+
+Prepara la información para cálculo:
+
+- mappings;
+- factores de referenciación;
+- factores de pérdida;
+- contratos;
+- balance regulado;
+- CMg;
+- cobertura;
+- llaves canónicas.
+
+### `gold`
+
+Calcula y audita:
+
+- base valorizada;
+- prorratas;
+- resultados por contrato;
+- resultados agregados;
+- auditorías;
+- metadata;
+- exports.
+
+### `reports`
+
+Presenta resultados auditados sin recalcular la lógica económica.
+
+### `review`
+
+Construye el paquete mensual de revisión controlado.
+
+---
+
+## 9. Modelo conceptual de cálculo
+
+```text
+balance valorizado regulado
+        ↓
+barra balance → punto de retiro
+        ↓
+factor de referenciación
+        ↓
+nudo nacional
+        ↓
+factor de pérdida
+        ↓
+barra / nudo de compra
+        ↓
+CMg
+        ↓
+base de compra
+        ↓
+asignación contractual
+        ↓
+resultado por contrato
+        ↓
+Diferencias por Compra
+```
+
+Fórmulas conceptuales principales:
+
+```text
+energia_retiro_kwh =
+    -1 × medida_raw
+
+valor_retiro_clp =
+    -1 × valorizado_raw
+
+energia_retiro_ref_kwh =
+    energia_retiro_kwh × factor_referenciacion
+
+valor_retiro_ref_clp =
+    valor_retiro_clp × factor_referenciacion
+
+energia_compra_nudo_kwh =
+    energia_retiro_ref_kwh × factor_perdida_energia
+
+valor_compra_nudo_clp =
+    energia_compra_nudo_kwh × cmg_compra_clp_kwh
+```
+
+Para contratos prorrateados:
+
+```text
+energia_retiro_contrato_kwh =
+    energia_retiro_ref_kwh × prorrata
+
+valor_retiro_contrato_clp =
+    valor_retiro_ref_clp × prorrata
+
+energia_compra_contrato_kwh =
+    energia_compra_nudo_kwh × prorrata
+
+valor_compra_contrato_clp =
+    valor_compra_nudo_clp × prorrata
+
+diferencia_compra_clp =
+    valor_retiro_contrato_clp - valor_compra_contrato_clp
+```
+
+---
+
+## 10. Calendario operacional y DST
+
+La llave temporal operacional del flujo quinceminutal es:
+
+```text
+Cuarto de Hora
+```
+
+normalizada técnicamente como:
+
+```text
+cuarto_hora
+```
+
+El calendario se versiona en:
+
+```text
+config/calendars/YYYY.yml
+```
+
+y permite representar explícitamente:
+
+- meses normales;
+- retraso de reloj;
+- adelanto de reloj;
+- cantidad esperada de intervalos;
+- reglas de validación de CMg;
+- reglas de validación de balance.
+
+### Regla operacional
+
+No se corrigen archivos raw para forzar una grilla civil artificial.
+
+```text
+No reemplazar HORA = 25.
+No inventar cuartos de hora faltantes.
+No usar Fecha_Medicion como sustituto de la llave operacional.
+```
+
+La interpretación temporal se define por configuración y queda auditada.
+
+---
+
+## 11. Provenance y reproducibilidad
+
+Una ejecución relevante debe poder responder:
+
+```text
+¿Qué período se ejecutó?
+¿Qué régimen fue seleccionado?
+¿Qué adapter se utilizó?
+¿Qué metodología se utilizó?
+¿Qué commit ejecutó el proceso?
+¿El working tree estaba limpio?
+¿Qué archivos de entrada participaron?
+¿Qué SHA-256 tenían?
+¿Qué artefactos fueron generados?
+¿Qué controles pasaron?
+```
+
+Los manifests preservan hashes SHA-256 de provenance cuando forman parte de la evidencia.
+
+Una normalización de manifests no debe eliminar esos hashes.
+
+---
+
+## 12. Regresión
+
+La estrategia permanente tiene dos niveles.
+
+### Suite pública
+
+No requiere datos corporativos.
+
+Valida, entre otros:
+
+- configuración;
+- contratos de CLI;
+- dispatcher;
+- selección de régimen;
+- adapters;
+- arquitectura;
+- imports;
+- reporting;
+- aliases de conceptos canónicos;
+- calendarios;
+- fixtures mínimos;
+- comportamiento aislado.
+
+Ejemplo:
+
+```cmd
+python -m pytest tests -q ^
+  -m "not private_regression and not private_historical_regression and not private_hourly_temporal_regression"
+```
+
+### Regresión privada
+
+Utiliza corpus congelado fuera de Git para demostrar reproducibilidad real.
+
+Cubre:
+
+- PRE-PLABACOM horario;
+- PRE-PLABACOM 15 min;
+- PLABACOM;
+- fronteras de régimen;
+- períodos interiores;
+- períodos DST;
+- provenance;
+- `missing_required_cmg_keys = 0`;
+- resultados y estructura de reportes;
+- ejecución mediante `construir-periodo`.
+
+La lógica PLABACOM previamente validada se mantiene como regresión bloqueante.
+
+---
+
+## 13. Validaciones críticas
+
+El proyecto aplica controles sobre:
+
+### Inputs
+
+- existencia;
+- schema;
+- encoding;
+- columnas;
+- duplicados;
+- vacíos;
+- período;
+- cobertura temporal;
+- calendario operacional.
+
+### Mappings
+
+- barra/tensión;
+- punto de retiro;
+- nudo nacional;
+- barra CMg;
+- suministradores;
+- distribuidoras;
+- grupos contractuales.
+
+### Contratos
+
+- cobertura;
+- período;
+- energía mensual;
+- grupos `SUM_*`;
+- bloques A/B/C;
+- prorratas;
+- asignaciones históricas directas.
+
+### CMg
+
+- aliases físicos;
+- resolución;
+- cobertura requerida;
+- llaves necesarias para el cálculo.
+
+Golden permanente:
+
+```text
+missing_required_cmg_keys = 0
+```
+
+Esto es distinto de exigir rectangularidad global al archivo CMg.
+
+### Resultados
+
+- conservación entre etapas;
+- ausencia de nulos críticos;
+- fórmulas;
+- agregaciones;
+- workbook;
+- manifests;
+- provenance.
+
+---
+
+## 14. Outputs
+
+### DuckDB mensual PLABACOM
+
+```text
+warehouse/monthly/{anio}/{periodo}/diferencias_compra_{periodo}.duckdb
+```
+
+Es un artefacto técnico interno. No es el entregable estándar.
+
+### Gold
+
+```text
+data/gold/monthly/{anio}/{periodo}/exports/
+```
+
+### Reports
+
+```text
+reports/monthly/{anio}/{periodo}/
+```
+
+### Paquete mensual de revisión
 
 ```text
 publish/monthly/{anio}/{periodo}/
 ```
 
-y contiene:
+Contenido estándar:
 
 ```text
 reporte_diferencias_compra_{periodo}_revision.xlsx
@@ -159,262 +697,99 @@ checksums_sha256_{periodo}.txt
 README_revision_{periodo}.txt
 ```
 
----
+### Evidencia histórica
 
-## 4. Principios de diseño
-
-### 4.1 Trazabilidad completa
-
-Cada salida debe poder explicarse desde sus insumos originales o controlados. La automatización registra período, año, mes, semestre, `run_id`, calendario operacional, rutas de entrada, rutas de salida, validaciones, errores críticos, advertencias, objetos DuckDB, manifests, logs, metadata y artefactos publicados.
-
-### 4.2 Separación de responsabilidades
-
-```text
-raw:
-    Conserva archivos fuente intactos.
-
-config:
-    Conserva parámetros, calendarios, diccionarios y mappings versionados.
-
-bronze:
-    Convierte insumos a Parquet, valida estructura inicial, valida calendario
-    operacional cuando corresponde y agrega trazabilidad.
-
-silver:
-    Prepara datos de cálculo, aplica mappings, referenciación, pérdidas,
-    CMg de compra y controles de cobertura.
-
-gold:
-    Calcula valorización de compra, aplica prorratas contractuales,
-    genera vistas analíticas, auditorías y exports controlados.
-
-reports:
-    Presenta resultados auditados de gold sin recalcularlos.
-
-review:
-    Arma el paquete mensual subible de revisión.
-```
-
-### 4.3 No alteración de fuentes
-
-Los archivos ubicados en `data/raw` no deben modificarse manualmente después de incorporarse al proyecto.
-
-Los diccionarios en `config/mappings` y los calendarios operacionales en `config/calendars` son archivos maestros controlados y versionados en Git.
-
-### 4.4 Reproducibilidad
-
-Cada ejecución debe poder repetirse con los mismos insumos, configuración y versión de código, obteniendo los mismos resultados dentro de las tolerancias definidas.
-
-### 4.5 Validación temprana
-
-El proyecto debe detectar errores de estructura, columnas faltantes, duplicados, valores vacíos, problemas de cobertura, problemas de calendario operacional y problemas de consistencia antes de generar resultados económicos o paquetes de revisión.
-
-### 4.6 No recalcular fuera de la capa validada
-
-Las capas `reports` y `review` no recalculan la lógica económica. Presentan o empaquetan resultados desde `gold`.
-
-```text
-gold calcula y audita.
-reports presenta.
-review empaqueta para revisión.
-```
-
-### 4.7 Evitar materializaciones masivas innecesarias
-
-La vista `gold.vw_detalle_contrato_15min` puede representar cientos de millones de filas. No debe contarse ni exportarse globalmente salvo que exista un flujo específico y justificado.
-
-### 4.8 Publicación controlada
-
-El paquete de revisión es el artefacto subible estándar. No debe incluir DuckDB interna, raw completo, bronze completo, silver completo, gold completo, logs, runs, scratch, parquets auxiliares ni archivos temporales.
+Los workspaces históricos mantienen manifests, auditorías, coberturas y reportes fuera del repositorio cuando contienen corpus o resultados corporativos.
 
 ---
 
-## 5. Calendario operacional y cambio horario
+## 15. Instalación para desarrollo
 
-### 5.1 Regla central
+### Requisitos
 
-La llave temporal operacional del proyecto es:
+- Windows 11 o entorno compatible;
+- Python 3.12;
+- Git;
+- acceso a los insumos correspondientes al período.
 
-```text
-Cuarto de Hora
+Crear entorno:
+
+```cmd
+python -m venv .venv
+call .venv\Scripts\activate.bat
 ```
 
-En las capas técnicas se normaliza como:
+Actualizar `pip`:
 
-```text
-cuarto_hora
+```cmd
+python -m pip install --upgrade pip
 ```
 
-Esta llave es la referencia temporal de cálculo y cruce. En particular, el cruce de CMg de compra se realiza por:
+Instalar:
 
-```text
-periodo + cuarto_hora + nombre_barra_cmg_key
+```cmd
+python -m pip install -e ".[dev]"
 ```
 
-No se usa `FECHA`, `HORA`, `MINUTO` ni `Fecha_Medicion` como llave de cálculo.
+Verificar:
 
-### 5.2 Campos civiles y operacionales
-
-| Campo | Origen típico | Uso |
-| --- | --- | --- |
-| `Cuarto de Hora` / `cuarto_hora` | CMg y balance | Llave operacional de cálculo |
-| `FECHA` | CMg | Campo de auditoría |
-| `HORA` | CMg | Campo de auditoría y validación de rango según calendario |
-| `MINUTO` | CMg | Campo de auditoría y validación de intervalo |
-| `INTERVALO` | CMg | Campo de auditoría y validación de intervalo |
-| `Fecha_Medicion` | Balance valorizado | Campo de auditoría; no es llave operacional |
-
-### 5.3 Configuración del calendario
-
-El calendario operacional se define por año en:
-
-```text
-config/calendars/YYYY.yml
+```cmd
+difcompra --help
 ```
 
-Ejemplos:
+> La distribución autónoma para usuarios que no disponen de Python forma parte del endurecimiento final previo a v0.4.0 y no debe presumirse disponible en v0.3.9.
 
-```text
-config/calendars/2025.yml
-config/calendars/2026.yml
+---
+
+## 16. Comandos principales
+
+### Ayuda
+
+```cmd
+difcompra --help
 ```
 
-Cada período resuelto por `load_project_config(periodo)` incorpora `calendar` y `calendar_period`.
+### Resolver régimen
 
-`calendar_period` contiene:
-
-```text
-periodo
-anio
-mes
-zona_horaria
-tipo_mes
-tipo_evento
-cuartos_base_sin_cambio_horario
-ajuste_cuartos_hora
-cuartos_hora_esperados
-llave_temporal_operacional
-validacion_cmg
-validacion_balance
+```cmd
+difcompra resolver-regimen --periodo 202505
 ```
 
-### 5.4 Mes normal
+### Ejecutar un período
 
-En un mes sin cambio horario:
-
-```text
-cuartos_hora_esperados = días_del_mes × 24 × 4
-HORA válida CMg = 1..24
-HORA = 25 no es válida
-Fecha_Medicion duplicada no se espera
-hora civil omitida no se espera
+```cmd
+difcompra construir-periodo --periodo 202505 --overwrite --hash-archivos
 ```
 
-Ejemplo `202605`:
+### Flujo PLABACOM por capas
 
-```text
-días del mes: 31
-cuartos_base_sin_cambio_horario: 2976
-ajuste_cuartos_hora: 0
-cuartos_hora_esperados: 2976
-tipo_mes: normal
+```cmd
+difcompra inspeccionar-entradas --periodo 202601
+difcompra construir-bronze-periodo --periodo 202601 --overwrite
+difcompra construir-silver-periodo --periodo 202601 --overwrite
+difcompra construir-gold --periodo 202601 --overwrite
+difcompra construir-gold-auditoria --periodo 202601 --overwrite
+difcompra construir-reportes --periodo 202601 --overwrite
+difcompra construir-paquete-revision --periodo 202601 --overwrite
 ```
 
-### 5.5 Retraso de reloj
+### Reporting basado en manifest
 
-En un mes con retraso de reloj, existe una hora operacional adicional.
-
-Ejemplo `202604`:
-
-```text
-tipo_mes: mes_con_retraso_reloj_una_hora
-tipo_evento: retraso_reloj
-cuartos_base_sin_cambio_horario: 2880
-ajuste_cuartos_hora: 4
-cuartos_hora_esperados: 2884
-HORA máxima válida CMg: 25
-HORA = 25 válida solo si el calendario del período lo permite
+```cmd
+difcompra reportes generar ^
+  --manifest RUTA_MANIFEST.json ^
+  --salida reporte.xlsx
 ```
 
-En balance valorizado puede observarse repetición de hora civil en `Fecha_Medicion`, asociada a distintos `Cuarto de Hora`. Esta repetición es aceptable solo si el calendario declara retraso de reloj.
+### Herramientas históricas
 
-### 5.6 Adelanto de reloj
-
-En un mes con adelanto de reloj, existe una hora civil omitida.
-
-Ejemplo `202509`:
-
-```text
-tipo_mes: mes_con_adelanto_reloj_una_hora
-tipo_evento: adelanto_reloj
-cuartos_base_sin_cambio_horario: 2880
-ajuste_cuartos_hora: -4
-cuartos_hora_esperados: 2876
-```
-
-La ausencia de la hora civil saltada es aceptable solo si el calendario del período declara adelanto de reloj.
-
-### 5.7 Regla operativa sobre archivos raw
-
-No se deben corregir manualmente los CSV raw para forzar una grilla civil normal.
-
-```text
-No reemplazar HORA = 25 por HORA = 24.
-No inventar los cuatro cuartos ausentes en meses con adelanto.
-No usar Fecha_Medicion como llave para resolver ambigüedades de cambio horario.
-No modificar el CSV raw para satisfacer validaciones rígidas de días × 96.
-```
-
-La solución correcta es declarar y versionar el calendario operacional.
-
-### 5.8 Evidencia esperada
-
-Para `202604` debe observarse en logs/manifests:
-
-```text
-tipo_mes: mes_con_retraso_reloj_una_hora
-ajuste_cuartos_hora: 4
-cuartos_hora_esperados: 2884
-hora_maxima_valida_cmg: 25
-```
-
-Para `202509` debe observarse:
-
-```text
-tipo_mes: mes_con_adelanto_reloj_una_hora
-ajuste_cuartos_hora: -4
-cuartos_hora_esperados: 2876
+```cmd
+difcompra historico --help
 ```
 
 ---
 
-## 6. Stack técnico
-
-| Componente | Decisión |
-| --- | --- |
-| Lenguaje | Python 3.12 |
-| CLI | Typer |
-| Tablas grandes | Polars |
-| Motor analítico | DuckDB |
-| Formato técnico interno | Parquet |
-| Base analítica mensual | DuckDB |
-| Configuración | YAML |
-| Calendario operacional | YAML versionado en `config/calendars` |
-| Diccionarios maestros | CSV versionados |
-| Reportes | Excel `.xlsx` |
-| Paquete de revisión | Excel + JSON + TXT + SHA-256 |
-| Evidencia | JSON / LOG / CSV |
-| Exports | Parquet / CSV / XLSX / JSON |
-| Calidad de código | Ruff, pytest, compileall |
-| Tipado estático objetivo | mypy |
-| Paquete Python | `diferencias_compra` |
-| Comando CLI | `difcompra` |
-
-DuckDB se utiliza como motor analítico local para construir una base mensual auditable, consultar Parquet `silver`, persistir resultados `gold`, generar vistas agregadas y almacenar metadata de ejecución.
-
----
-
-## 7. Estructura del repositorio
+## 17. Estructura del repositorio
 
 ```text
 diferencias-compra/
@@ -426,1388 +801,251 @@ diferencias-compra/
 │
 ├─ config/
 │  ├─ base.yml
+│  ├─ regimes.yml
 │  ├─ calendars/
-│  │  ├─ 2025.yml
-│  │  └─ 2026.yml
 │  ├─ periods/
 │  ├─ semesters/
 │  ├─ annual/
+│  ├─ regression/
+│  ├─ historical/
 │  └─ mappings/
 │
-├─ data/
-│  ├─ raw/
-│  ├─ bronze/
-│  ├─ silver/
-│  └─ gold/
-│
 ├─ docs/
-│
-├─ reports/
-│  └─ monthly/
-│
-├─ publish/
-│  └─ monthly/
-│
-├─ runs/
-│
-├─ warehouse/
-│  └─ monthly/
 │
 ├─ src/
 │  └─ diferencias_compra/
 │     ├─ cli.py
 │     ├─ config.py
-│     ├─ audit/
+│     ├─ execution/
+│     ├─ historical/
+│     ├─ reporting/
 │     ├─ bronze/
 │     ├─ silver/
 │     ├─ gold/
-│     │  ├─ database.py
-│     │  ├─ detalle_calculo.py
-│     │  ├─ views.py
-│     │  ├─ auditoria.py
-│     │  ├─ exports.py
-│     │  └─ builder.py
 │     ├─ reports/
 │     ├─ review/
+│     ├─ audit/
 │     └─ io/
 │
 └─ tests/
+   ├─ contracts/
+   ├─ execution/
+   ├─ historical/
+   ├─ regression/
    ├─ bronze/
-   ├─ config/
+   ├─ silver/
    ├─ gold/
    └─ reports/
 ```
 
-Los directorios `data/`, `warehouse/`, `runs/`, `reports/` y `publish/` contienen artefactos generados o datos operativos. En general no deben versionarse.
+Los directorios de datos y artefactos operativos no representan código fuente.
 
 ---
 
-## 8. Instalación y preparación del entorno
+## 18. Política de repositorio
 
-### 8.1 Crear entorno virtual
-
-```cmd
-python -m venv .venv
-.venv\Scripts\activate
-```
-
-### 8.2 Instalar dependencias
-
-```cmd
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-Si el proyecto usa instalación editable:
-
-```cmd
-python -m pip install -e .
-```
-
-### 8.3 Verificar CLI
-
-```cmd
-difcompra --help
-```
-
----
-
-## 9. Configuración
-
-La configuración se divide por alcance temporal.
-
-### 9.1 Configuración base
-
-Archivo:
+### Se versiona
 
 ```text
-config/base.yml
-```
-
-Contiene parámetros generales del proyecto: proceso, zona horaria, separador CSV, codificación esperada, sistemas válidos, política de signos, tolerancias generales, rutas estándar y parámetros transversales.
-
-### 9.2 Calendario operacional
-
-Archivo ejemplo:
-
-```text
-config/calendars/2026.yml
-```
-
-Define los períodos normales y períodos con cambio horario: zona horaria, cuartos esperados sin cambio horario, ajuste por cambio horario, cuartos esperados del período, política de validación CMg y política de validación balance.
-
-Esta configuración es obligatoria para tratar correctamente meses con `HORA = 25` o con hora civil omitida.
-
-### 9.3 Configuración mensual
-
-Archivo ejemplo:
-
-```text
-config/periods/202601.yml
-```
-
-Define los insumos mensuales del período: balance valorizado Norte Distribución, balance valorizado Sur Distribución, costos marginales, factores de pérdida, semestre de factores de referenciación, año de contratos regulados, mappings aplicables y rutas esperadas de salidas.
-
-### 9.4 Configuración semestral
-
-Archivo ejemplo:
-
-```text
-config/semesters/2026S1.yml
-```
-
-Define insumos asociados al semestre: factores de referenciación, mapping de barra de balance a punto de retiro de armonización, mapping de nudo nacional a barra CMg y salidas bronze semestrales.
-
-### 9.5 Configuración anual
-
-Archivo ejemplo:
-
-```text
-config/annual/2026.yml
-```
-
-Define archivo anual de contratos regulados, hoja útil, fila de encabezados, fila inicial de datos, diccionarios anuales de contratos y salidas bronze anuales.
-
----
-
-## 10. Diccionarios maestros
-
-Los diccionarios maestros controlados se almacenan en:
-
-```text
-config/mappings/
-```
-
-Estos archivos deben versionarse en Git porque representan reglas controladas del proceso.
-
-### 10.1 Diccionario de suministrador actual
-
-```text
-config/mappings/annual/2026_suministrador_actual_estandarizado.csv
-```
-
-Objetivo: traducir el valor informado por las distribuidoras en el campo `SUMINISTRADOR ACTUAL` hacia un coordinado estandarizado.
-
-Columnas esperadas:
-
-```text
-anio
-suministrador_actual_informado
-codigo_coordinado
-razon_social
-RUT
-nombre_corto
-```
-
-En `silver`, estos campos se renombran para evitar ambigüedad:
-
-```text
-codigo_coordinado_suministrador
-razon_social_suministrador
-rut_suministrador
-nombre_corto_suministrador
-```
-
-### 10.2 Diccionario de distribuidora a grupo balance base
-
-```text
-config/mappings/annual/2026_distribuidora_grupo_balance_base.csv
-```
-
-Objetivo: traducir el campo `DISTRIBUIDORA` del Excel de contratos hacia el código base utilizado para construir el nexo con el campo `Nombre_Corto` del balance valorizado.
-
-### 10.3 Diccionario de override por distribuidora y licitación
-
-```text
-config/mappings/annual/2026_distribuidora_licitacion_grupo_balance_override.csv
-```
-
-Objetivo: registrar excepciones en las que el grupo de balance no depende solo de la distribuidora, sino también de la licitación.
-
-### 10.4 Mapping barra balance a punto de retiro
-
-```text
-config/mappings/2026S1_barra_balance_a_punto_retiro_armo.csv
-```
-
-Llave conceptual:
-
-```text
-nombre_barra_balance
-tension_balance
-```
-
-Campo incorporado en `silver`:
-
-```text
-punto_retiro_armo
-```
-
-### 10.5 Mapping nudo nacional a barra CMg
-
-```text
-config/mappings/2026S1_nudo_nacional_a_barra_cmg.csv
-```
-
-Llave conceptual:
-
-```text
-nudo_nacional
-```
-
-Campos incorporados en `silver`:
-
-```text
-nombre_barra_compra
-tension_compra
-nombre_barra_cmg
-```
-
----
-
-## 11. Capas de datos
-
-### 11.1 `data/raw`
-
-Contiene archivos fuente intactos.
-
-```text
-data/raw/monthly/2026/202601/balance_valorizado/
-data/raw/monthly/2026/202601/cmg/
-data/raw/monthly/2026/202601/factores_perdida/
-data/raw/semestral/2026S1/factores_referenciacion/
-data/raw/annual/2026/contratos_regulados/
-```
-
-Regla:
-
-```text
-No modificar manualmente archivos raw después de incorporarlos al proyecto.
-```
-
-### 11.2 `data/bronze`
-
-Primera conversión técnica a Parquet. Valida estructura, columnas, tipos, calendario operacional, cobertura temporal y metadatos de ejecución. No calcula Diferencias por Compra ni publica resultados finales.
-
-### 11.3 `data/silver`
-
-Capa preparada, mapeada, referenciada y validada para cálculo. Aplica diccionarios, construye `nombre_corto_balance`, aplica FR, FP, mapea nudo nacional hacia barra CMg, incorpora CMg de compra y genera controles de cobertura.
-
-### 11.4 `warehouse`
-
-Contiene la base DuckDB mensual usada por `gold`, `reports` y `review`.
-
-```text
-warehouse/monthly/2026/202601/diferencias_compra_202601.duckdb
-```
-
-La base DuckDB mensual no debe versionarse en Git ni publicarse como entregable estándar.
-
-### 11.5 `data/gold`
-
-Contiene artefactos exportados de la capa `gold`.
-
-```text
-data/gold/monthly/2026/202601/exports/
-```
-
-### 11.6 `reports`
-
-Contiene el reporte formal interno del período.
-
-```text
-reports/monthly/2026/202601/
-```
-
-### 11.7 `publish`
-
-Contiene el paquete mensual subible de revisión.
-
-```text
-publish/monthly/2026/202601/
-```
-
-Contenido estándar:
-
-```text
-reporte_diferencias_compra_202601_revision.xlsx
-manifest_revision_202601.json
-checksums_sha256_202601.txt
-README_revision_202601.txt
-```
-
----
-
-## 12. Modelo conceptual del cálculo
-
-```text
-balance valorizado regulado
-    ↓
-mapeo barra balance → punto retiro armonización
-    ↓
-factor de referenciación punto retiro → nudo nacional
-    ↓
-factor de pérdida mensual por sistema
-    ↓
-CMg en barra de compra / nudo nacional
-    ↓
-base de compra por grupo balance
-    ↓
-valorización de compra en nudo
-    ↓
-prorrata contractual por grupo balance
-    ↓
-energía y valorización por contrato
-    ↓
-diferencia entre valorización de retiro y valorización de compra
-    ↓
-resultado por contrato, distribuidora, suministrador y dimensiones técnicas
-    ↓
-auditoría gold
-    ↓
-paquete mensual de revisión
-```
-
-La unidad mínima operativa del proyecto es el período mensual en formato `YYYYMM`.
-
----
-
-## 13. Fórmulas vigentes
-
-### 13.1 Silver
-
-```text
-energia_retiro_kwh =
-    -1 * medida_3_raw
-
-valor_retiro_clp =
-    -1 * valorizado_clp_raw
-
-energia_retiro_ref_kwh =
-    energia_retiro_kwh * factor_referenciacion
-
-valor_retiro_ref_clp =
-    valor_retiro_clp * factor_referenciacion
-
-energia_compra_nudo_kwh =
-    energia_retiro_ref_kwh * factor_perdida_energia
-```
-
-### 13.2 Gold
-
-```text
-valor_compra_nudo_clp =
-    energia_compra_nudo_kwh * cmg_compra_clp_kwh
-```
-
-Luego se aplica la prorrata contractual:
-
-```text
-energia_retiro_contrato_kwh =
-    energia_retiro_ref_kwh * prorrata_grupo_balance
-
-valor_retiro_contrato_clp =
-    valor_retiro_ref_clp * prorrata_grupo_balance
-
-energia_compra_contrato_kwh =
-    energia_compra_nudo_kwh * prorrata_grupo_balance
-
-valor_compra_contrato_clp =
-    valor_compra_nudo_clp * prorrata_grupo_balance
-
-diferencia_compra_clp =
-    valor_retiro_contrato_clp - valor_compra_contrato_clp
-```
-
----
-
-## 14. Capa bronze
-
-La capa `bronze` incluye builders especializados para diccionarios anuales de contratos, contratos regulados anuales, factores de referenciación semestrales, mappings semestrales, factores de pérdida mensuales, costos marginales mensuales, balance valorizado regulado mensual y orquestador completo de bronze por período.
-
-Comando recomendado:
-
-```cmd
-difcompra construir-bronze-periodo --periodo 202601 --overwrite
-```
-
-### 14.1 Bronze CMg
-
-Bronze CMg valida:
-
-- encabezado del CSV;
-- campos temporales básicos;
-- `MINUTO` en `0, 15, 30, 45`;
-- `INTERVALO = 15`;
-- rango de `HORA` según calendario operacional;
-- `HORA = 25` solo si el período declara retraso de reloj;
-- correlatividad de `Cuarto de Hora`;
-- cantidad esperada de cuartos según calendario;
-- duplicados por barra, tensión y `cuarto_hora`;
-- cobertura por barra CMg.
-
-### 14.2 Bronze balance valorizado
-
-Bronze balance valida:
-
-- encabezado del CSV;
-- parseo de `Cuarto de Hora`;
-- parseo de `Fecha_Medicion`;
-- correlatividad de `Cuarto de Hora`;
-- cantidad esperada de cuartos según calendario;
-- repetición de hora civil solo si el calendario declara retraso de reloj;
-- ausencia de hora civil solo si el calendario declara adelanto de reloj;
-- duplicados por llave técnica operacional.
-
-La llave temporal de balance es `cuarto_hora`. `Fecha_Medicion` se conserva para auditoría, pero no se usa como llave de cálculo.
-
----
-
-## 15. Capa silver
-
-La capa `silver` prepara la información mensual para el cálculo económico.
-
-Outputs principales:
-
-```text
-data/silver/monthly/2026/202601/contratos_regulados_prorrata_mensual.parquet
-data/silver/monthly/2026/202601/balance_regulado_mapeado_15min.parquet
-data/silver/monthly/2026/202601/base_compra_grupo_15min.parquet
-data/silver/monthly/2026/202601/cobertura_contratos_balance.parquet
-```
-
-Comando recomendado:
-
-```cmd
-difcompra construir-silver-periodo --periodo 202601 --overwrite
-```
-
-Orden conceptual:
-
-```text
-1. contratos_regulados_prorrata_mensual
-2. balance_regulado_mapeado
-3. base_compra_grupo
-4. cobertura_contratos_balance
-```
-
-### 15.1 Cruce de CMg de compra
-
-La base de compra cruza CMg usando exclusivamente:
-
-```text
-periodo
-cuarto_hora
-nombre_barra_cmg_key
-```
-
-No se usa fecha/hora civil como llave de cálculo. Esta decisión permite que los meses con retraso o adelanto de reloj sean procesados sin ambigüedad temporal.
-
----
-
-## 16. Capa gold
-
-La capa `gold` calcula resultados económicos, construye vistas analíticas, ejecuta auditoría integral y exporta resultados controlados.
-
-Módulos:
-
-```text
-src/diferencias_compra/gold/database.py
-src/diferencias_compra/gold/detalle_calculo.py
-src/diferencias_compra/gold/views.py
-src/diferencias_compra/gold/auditoria.py
-src/diferencias_compra/gold/exports.py
-src/diferencias_compra/gold/builder.py
-```
-
-Objetos principales:
-
-```text
-gold.fact_base_compra_valorizada_15min
-gold.vw_detalle_contrato_15min
-gold.vw_resultado_por_contrato
-gold.vw_resultado_por_suministrador
-gold.vw_resultado_por_distribuidora
-gold.vw_resultado_por_grupo_balance
-gold.vw_resultado_por_sistema
-gold.vw_resultado_por_nudo_nacional
-gold.vw_resultado_por_barra_retiro
-gold.vw_resultado_por_barra_compra
-audit.audit_cuadres_gold
-audit.audit_resumen_gold
-```
-
-Comando recomendado:
-
-```cmd
-difcompra construir-gold --periodo 202601 --overwrite
-```
-
-### 16.1 Auditoría gold
-
-La auditoría gold valida existencia de DuckDB mensual, objetos `silver`, `gold`, `audit` y `meta`, columnas obligatorias, consistencia del período, cobertura temporal contra calendario operacional, cobertura contratos-balance, suma de prorratas, ausencia de nulos críticos, fórmulas principales y conservación entre capas.
-
-Comando recomendado:
-
-```cmd
-difcompra construir-gold-auditoria --periodo 202601 --overwrite
-```
-
----
-
-## 17. Capa reports
-
-La capa `reports` genera el reporte formal interno desde la DuckDB mensual.
-
-Módulos:
-
-```text
-src/diferencias_compra/reports/queries.py
-src/diferencias_compra/reports/excel.py
-src/diferencias_compra/reports/auditoria.py
-src/diferencias_compra/reports/builder.py
-```
-
-Comando recomendado:
-
-```cmd
-difcompra construir-reportes --periodo 202601 --overwrite
-```
-
-Esta capa no recalcula la lógica económica. Consume resultados auditados desde `gold`.
-
----
-
-## 18. Capa review
-
-La capa `review` construye el paquete mensual subible de revisión.
-
-Módulos:
-
-```text
-src/diferencias_compra/review/__init__.py
-src/diferencias_compra/review/report.py
-src/diferencias_compra/review/package.py
-```
-
-### 18.1 Reporte de revisión
-
-El reporte de revisión se genera desde `gold`, `audit`, `silver` y el parquet bronze original de balance.
-
-Hojas esperadas:
-
-```text
-01_PORTADA
-02_INFORME
-03_RESULTADOS x CONTRATO
-04_RESULTADOS x SISTEMA
-05_REVISA_RETIROS
-06_ASOCIACION BARRA
-07_PARAMETROS
-08_MCYF
-09_AUDITORIA
-```
-
-Características del Excel:
-
-```text
-zoom 80%;
-líneas de cuadrícula desactivadas;
-hojas numeradas;
-tensiones limpias sin decimal artificial;
-sin hojas técnicas internas;
-sin detalle contractual 15-min masivo sin agregar.
-```
-
-### 18.2 Paquete mensual de revisión
-
-El paquete mensual contiene:
-
-```text
-reporte_diferencias_compra_{periodo}_revision.xlsx
-manifest_revision_{periodo}.json
-checksums_sha256_{periodo}.txt
-README_revision_{periodo}.txt
-```
-
-Comando CLI:
-
-```cmd
-difcompra construir-paquete-revision --periodo 202601 --overwrite
-```
-
-El paquete no incluye la DuckDB interna mensual. La DuckDB interna se mantiene como motor de cálculo, auditoría y respaldo técnico.
-
----
-
-## 19. Objetos DuckDB esperados
-
-### 19.1 Esquema `silver`
-
-```text
-silver.base_compra_grupo_15min
-silver.contratos_regulados_prorrata_mensual
-silver.cobertura_contratos_balance
-```
-
-### 19.2 Esquema `gold`
-
-```text
-gold.fact_base_compra_valorizada_15min
-gold.vw_detalle_contrato_15min
-gold.vw_resultado_por_contrato
-gold.vw_resultado_por_suministrador
-gold.vw_resultado_por_distribuidora
-gold.vw_resultado_por_grupo_balance
-gold.vw_resultado_por_sistema
-gold.vw_resultado_por_nudo_nacional
-gold.vw_resultado_por_barra_retiro
-gold.vw_resultado_por_barra_compra
-```
-
-### 19.3 Esquema `audit`
-
-```text
-audit.audit_cuadres_gold
-audit.audit_resumen_gold
-```
-
-### 19.4 Esquema `meta`
-
-```text
-meta.run_info
-meta.input_files
-meta.gold_detail_runs
-meta.gold_view_runs
-meta.gold_export_runs
-meta.gold_pipeline_runs
-meta.report_excel_runs
-meta.report_audit_runs
-meta.report_pipeline_runs
-```
-
-La vista `gold.vw_detalle_contrato_15min` existe para trazabilidad y consultas filtradas. No debe exportarse completa sin un flujo específico.
-
----
-
-## 20. Comandos CLI
-
-### 20.1 Ayuda general
-
-```cmd
-difcompra --help
-```
-
-### 20.2 Inspección de entradas
-
-```cmd
-difcompra inspeccionar-entradas --periodo 202601
-```
-
-### 20.3 Bronze
-
-```cmd
-difcompra construir-bronze-periodo --periodo 202601 --overwrite
-```
-
-### 20.4 Silver
-
-```cmd
-difcompra construir-silver-periodo --periodo 202601 --overwrite
-```
-
-### 20.5 Gold
-
-```cmd
-difcompra construir-gold --periodo 202601 --overwrite
-```
-
-Opciones útiles:
-
-```cmd
-difcompra construir-gold --periodo 202601 --overwrite --sin-exports
-difcompra construir-gold --periodo 202601 --overwrite --sin-excel
-difcompra construir-gold --periodo 202601 --overwrite --continuar-si-falla
-```
-
-### 20.6 Auditoría gold
-
-```cmd
-difcompra construir-gold-auditoria --periodo 202601 --overwrite
-```
-
-### 20.7 Reports
-
-```cmd
-difcompra construir-reportes --periodo 202601 --overwrite
-```
-
-### 20.8 Review
-
-```cmd
-difcompra construir-paquete-revision --periodo 202601 --overwrite
-```
-
-Opciones útiles:
-
-```cmd
-difcompra construir-paquete-revision --periodo 202601 --overwrite --quiet
-difcompra construir-paquete-revision --periodo 202601 --output-dir publish\monthly\2026\202601 --overwrite
-```
-
----
-
-## 21. Flujo mensual recomendado
-
-### 21.1 Flujo completo desde cero
-
-```cmd
-difcompra inspeccionar-entradas --periodo 202601
-difcompra construir-bronze-periodo --periodo 202601 --overwrite
-difcompra construir-silver-periodo --periodo 202601 --overwrite
-difcompra construir-gold --periodo 202601 --overwrite
-difcompra construir-gold-auditoria --periodo 202601 --overwrite
-difcompra construir-reportes --periodo 202601 --overwrite
-difcompra construir-paquete-revision --periodo 202601 --overwrite
-```
-
-### 21.2 Flujo desde silver ya disponible
-
-```cmd
-difcompra construir-gold --periodo 202601 --overwrite
-difcompra construir-gold-auditoria --periodo 202601 --overwrite
-difcompra construir-reportes --periodo 202601 --overwrite
-difcompra construir-paquete-revision --periodo 202601 --overwrite
-```
-
-### 21.3 Flujo histórico de validación 2025
-
-```cmd
-for %p in (202505 202506 202507 202508 202509 202510 202511 202512) do difcompra inspeccionar-entradas --periodo %p
-for %p in (202505 202506 202507 202508 202509 202510 202511 202512) do difcompra construir-bronze-periodo --periodo %p --overwrite
-for %p in (202505 202506 202507 202508 202509 202510 202511 202512) do difcompra construir-silver-periodo --periodo %p --overwrite
-for %p in (202505 202506 202507 202508 202509 202510 202511 202512) do difcompra construir-gold --periodo %p --overwrite
-for %p in (202505 202506 202507 202508 202509 202510 202511 202512) do difcompra construir-gold-auditoria --periodo %p --overwrite
-for %p in (202505 202506 202507 202508 202509 202510 202511 202512) do difcompra construir-reportes --periodo %p --overwrite
-for %p in (202505 202506 202507 202508 202509 202510 202511 202512) do difcompra construir-paquete-revision --periodo %p --overwrite
-```
-
-### 21.4 Flujo de publicación oficial atrasada 2026
-
-La corrida oficial debe ejecutarse desde una versión cerrada, preferentemente desde `main` etiquetado con la versión correspondiente.
-
-```cmd
-for %p in (202601 202602 202603 202604 202605) do difcompra inspeccionar-entradas --periodo %p
-for %p in (202601 202602 202603 202604 202605) do difcompra construir-bronze-periodo --periodo %p --overwrite
-for %p in (202601 202602 202603 202604 202605) do difcompra construir-silver-periodo --periodo %p --overwrite
-for %p in (202601 202602 202603 202604 202605) do difcompra construir-gold --periodo %p --overwrite
-for %p in (202601 202602 202603 202604 202605) do difcompra construir-gold-auditoria --periodo %p --overwrite
-for %p in (202601 202602 202603 202604 202605) do difcompra construir-reportes --periodo %p --overwrite
-for %p in (202601 202602 202603 202604 202605) do difcompra construir-paquete-revision --periodo %p --overwrite
-```
-
----
-
-## 22. Outputs esperados
-
-### 22.1 Outputs silver
-
-```text
-data/silver/monthly/{anio}/{periodo}/contratos_regulados_prorrata_mensual.parquet
-data/silver/monthly/{anio}/{periodo}/balance_regulado_mapeado_15min.parquet
-data/silver/monthly/{anio}/{periodo}/base_compra_grupo_15min.parquet
-data/silver/monthly/{anio}/{periodo}/cobertura_contratos_balance.parquet
-```
-
-### 22.2 DuckDB mensual
-
-```text
-warehouse/monthly/{anio}/{periodo}/diferencias_compra_{periodo}.duckdb
-```
-
-### 22.3 Exports gold
-
-```text
-data/gold/monthly/{anio}/{periodo}/exports/
-```
-
-### 22.4 Reports
-
-```text
-reports/monthly/{anio}/{periodo}/
-```
-
-### 22.5 Review package
-
-```text
-publish/monthly/{anio}/{periodo}/reporte_diferencias_compra_{periodo}_revision.xlsx
-publish/monthly/{anio}/{periodo}/manifest_revision_{periodo}.json
-publish/monthly/{anio}/{periodo}/checksums_sha256_{periodo}.txt
-publish/monthly/{anio}/{periodo}/README_revision_{periodo}.txt
-```
-
----
-
-## 23. Evidencia de ejecución
-
-Cada builder puede generar evidencia en `runs/`.
-
-Ejemplos:
-
-```text
-runs/annual/{anio}/run_YYYYMMDD_HHMMSS/
-runs/semestral/{semestre}/run_YYYYMMDD_HHMMSS/
-runs/{anio}/{periodo}/run_YYYYMMDD_HHMMSS/
-```
-
-Cada ejecución puede contener:
-
-```text
-manifest/
-logs/
-reports/
-exports/
-```
-
-Para revisar evidencia de calendario operacional:
-
-```cmd
-findstr /S /I /C:"tipo_mes" /C:"ajuste_cuartos_hora" /C:"cuartos_hora_esperados" runs\2026\202604\*.log
-findstr /S /I /C:"tipo_mes" /C:"ajuste_cuartos_hora" /C:"cuartos_hora_esperados" runs\2025\202509\*.log
-```
-
----
-
-## 24. Validaciones principales
-
-### 24.1 Bronze
-
-Bronze valida:
-
-- existencia de archivos;
-- tamaño de archivos;
-- lectura de encabezados;
-- columnas obligatorias;
-- calendario operacional;
-- rangos horarios CMg según período;
-- correlatividad de `Cuarto de Hora`;
-- cantidad esperada de cuartos de hora;
-- duplicados de llave técnica;
-- campos obligatorios vacíos;
-- valores de año, período o semestre;
-- consistencia entre diccionario base y override;
-- cantidad de registros procesados.
-
-### 24.2 Silver
-
-Silver valida:
-
-- contratos activos con energía mensual positiva;
-- homologación de suministradores;
-- cobertura de distribuidoras contra grupo balance base;
-- aplicación de overrides;
-- construcción de `nombre_corto_balance`;
-- suma de prorratas igual a 1 por grupo balance;
-- cobertura de barra/tensión contra `punto_retiro_armo`;
-- suma de FR igual a 1 por punto de retiro;
-- cobertura de factores de pérdida;
-- cobertura de nudo nacional contra barra CMg;
-- cobertura de CMg de compra;
-- cruce CMg por `periodo + cuarto_hora + nombre_barra_cmg_key`;
-- cobertura contratos-balance por `nombre_corto_balance`.
-
-### 24.3 Gold
-
-Gold valida:
-
-- existencia de la DuckDB mensual;
-- existencia de objetos `silver`, `gold`, `audit` y `meta`;
-- columnas obligatorias;
-- consistencia del período;
-- cobertura temporal contra calendario operacional;
-- cobertura contratos-balance;
-- suma de prorratas por grupo;
-- ausencia de nulos críticos;
-- fórmula de `valor_compra_nudo_clp`;
-- fórmula de `diferencia_compra_clp`;
-- conservación `silver → gold`;
-- conservación `gold → contrato`;
-- conservación contrato → vistas resumen;
-- detección de valores atípicos.
-
-### 24.4 Reports
-
-Reports valida:
-
-- existencia de la DuckDB mensual;
-- existencia de objetos requeridos;
-- política de no consultar objetos masivos prohibidos;
-- existencia del Excel generado;
-- existencia del JSON de metadata;
-- apertura válida del workbook;
-- existencia de hojas esperadas;
-- consistencia entre workbook y metadata.
-
-### 24.5 Review
-
-Review valida:
-
-- existencia de DuckDB interna;
-- existencia de balance bronze original;
-- construcción correcta del Excel de revisión;
-- construcción del manifest;
-- construcción de checksums SHA-256;
-- construcción del README;
-- limpieza del paquete;
-- ausencia de DuckDB, logs, parquets o basura técnica en `publish`.
-
----
-
-## 25. Calidad de código y tests
-
-### 25.1 Tests
-
-Ejecutar tests por bloque:
-
-```cmd
-python -m pytest tests\config -q
-python -m pytest tests\bronze -q
-python -m pytest tests\gold -q
-python -m pytest tests\reports -q
-```
-
-Ejecutar todos los tests:
-
-```cmd
-python -m pytest tests -q
-```
-
-Resultado de referencia posterior a v0.3.0:
-
-```text
-149 passed
-```
-
-### 25.2 Compilación
-
-```cmd
-python -m compileall src\diferencias_compra
-python -m compileall tests
-```
-
-### 25.3 Calidad con Ruff
-
-```cmd
-ruff check .
-ruff format .
-```
-
-### 25.4 Validación mínima antes de commit
-
-```cmd
-python -m compileall src\diferencias_compra
-python -m compileall tests
-python -m pytest tests -q
-```
-
-### 25.5 Validación funcional de cambio horario
-
-Caso de retraso de reloj:
-
-```cmd
-difcompra construir-bronze-periodo --periodo 202604 --overwrite
-difcompra construir-silver-periodo --periodo 202604 --overwrite
-difcompra construir-gold --periodo 202604 --overwrite
-difcompra construir-gold-auditoria --periodo 202604 --overwrite
-difcompra construir-reportes --periodo 202604 --overwrite
-difcompra construir-paquete-revision --periodo 202604 --overwrite
-```
-
-Caso de adelanto de reloj:
-
-```cmd
-difcompra construir-bronze-periodo --periodo 202509 --overwrite
-difcompra construir-silver-periodo --periodo 202509 --overwrite
-difcompra construir-gold --periodo 202509 --overwrite
-difcompra construir-gold-auditoria --periodo 202509 --overwrite
-difcompra construir-reportes --periodo 202509 --overwrite
-difcompra construir-paquete-revision --periodo 202509 --overwrite
-```
-
-### 25.6 Validación histórica de review
-
-```cmd
-for %p in (202505 202506 202507 202508 202509 202510 202511 202512) do difcompra construir-paquete-revision --periodo %p --overwrite
-```
-
-### 25.7 Validación visual del Excel de revisión
-
-```cmd
-python -c "from openpyxl import load_workbook; p=r'publish\monthly\2025\202506\reporte_diferencias_compra_202506_revision.xlsx'; wb=load_workbook(p, read_only=False); print(wb.sheetnames); print([(ws.title, ws.sheet_view.zoomScale, ws.sheet_view.showGridLines) for ws in wb.worksheets]); wb.close()"
-```
-
-Resultado esperado:
-
-```text
-01_PORTADA
-02_INFORME
-03_RESULTADOS x CONTRATO
-04_RESULTADOS x SISTEMA
-05_REVISA_RETIROS
-06_ASOCIACION BARRA
-07_PARAMETROS
-08_MCYF
-09_AUDITORIA
-```
-
-Todas las hojas deben quedar con zoom `80` y sin líneas de cuadrícula.
-
----
-
-## 26. Política de versionamiento
-
-### 26.1 No versionar
-
-No deben subirse a Git:
+src/
+config/
+tests/
+docs/ operacionales vigentes
+README.md
+pyproject.toml
+requirements.txt
+.gitignore
+workflows CI
+```
+
+### No se versiona
 
 ```text
 data/raw/
 data/bronze/
 data/silver/
 data/gold/
+warehouse/
 reports/
 publish/
 runs/
-warehouse/
 scratch/
-*.parquet
 *.duckdb
 *.duckdb.wal
+*.parquet
 *.log
-archivos CSV grandes
-archivos Excel fuente
-artefactos JSON generados
-artefactos XLSX generados
-artefactos TXT generados
+archivos fuente corporativos
+workbooks generados
+ZIP de evidencia
+artefactos temporales de investigación
 ```
 
-### 26.2 Sí versionar
+Los archivos históricos utilizados para regresión privada se mantienen fuera de Git.
 
-Sí deben versionarse:
+El repositorio productivo no debe conservar:
+
+- scripts de hotfix temporales;
+- diagnósticos de una fase ya cerrada;
+- documentación intermedia;
+- outputs de pruebas manuales;
+- duplicados legacy sin uso;
+- artefactos que puedan confundir al operador.
+
+---
+
+## 19. Calidad
+
+Compilación:
+
+```cmd
+python -m compileall -q src tests
+```
+
+Ruff crítico:
+
+```cmd
+python -m ruff check --isolated --select E4,E7,E9,F .
+```
+
+Suite pública:
+
+```cmd
+python -m pytest tests -q ^
+  -m "not private_regression and not private_historical_regression and not private_hourly_temporal_regression"
+```
+
+En el cierre de la implementación multi-régimen de v0.3.9, la suite pública alcanzó **468 tests aprobados**, complementados por regresiones privadas específicas para los tres regímenes.
+
+GitHub Actions ejecuta controles de calidad y smoke tests en Pull Requests.
+
+---
+
+## 20. Git y versionamiento
+
+Flujo:
 
 ```text
-src/
-config/
-docs/
-tests/
-README.md
-pyproject.toml
-requirements.txt
-.gitignore
+feat/*
+   ↓
+dev
+   ↓
+main
+   ↓
+tag / release
 ```
 
-Los diccionarios ubicados en `config/mappings/` deben versionarse porque representan reglas controladas del proceso.
+Convención de ramas:
 
-Los calendarios ubicados en `config/calendars/` también deben versionarse porque determinan la interpretación operacional de los períodos con cambio horario.
+```text
+feat/...
+fix/...
+test/...
+docs/...
+chore/...
+```
 
-### 26.3 Revisión antes de staging
+Antes de integrar una rama:
 
 ```cmd
 git status --short
+python -m compileall -q src tests
+python -m ruff check --isolated --select E4,E7,E9,F .
+python -m pytest tests -q ^
+  -m "not private_regression and not private_historical_regression and not private_hourly_temporal_regression"
 ```
 
-Detectar archivos generados que no deberían agregarse:
-
-```cmd
-git status --short | findstr /I /C:"warehouse" /C:"runs" /C:"reports" /C:"publish" /C:"data\\gold" /C:"data\\silver" /C:"data\\bronze" /C:".duckdb" /C:".parquet" /C:".xlsx" /C:".json" /C:".log"
-```
+Los Pull Requests deben pasar CI antes del merge.
 
 ---
 
-## 27. Flujo Git recomendado
+## 21. Principios que no deben romperse
 
-### 27.1 Crear rama feature
-
-```cmd
-git switch dev
-git pull --ff-only origin dev
-git switch -c feature/nombre-de-la-fase
-```
-
-Para cambio horario:
-
-```cmd
-git switch -c feature/dst-calendar-v0.3.0
-```
-
-### 27.2 Revisar cambios
-
-```cmd
-git status --short
-git diff --stat
-```
-
-### 27.3 Agregar solo código, documentación y configuración
-
-Ejemplo para v0.3.0:
-
-```cmd
-git add config\calendars
-git add config\mappings
-git add config\periods
-git add src\diferencias_compra\config.py
-git add src\diferencias_compra\bronze\cmg.py
-git add src\diferencias_compra\bronze\balance.py
-git add src\diferencias_compra\audit\checks_inputs.py
-git add src\diferencias_compra\silver\base_compra.py
-git add src\diferencias_compra\gold\auditoria.py
-git add tests
-git add docs
-git add README.md
-```
-
-### 27.4 Verificar staging
-
-```cmd
-git diff --cached --name-status
-```
-
-### 27.5 Commit
-
-Ejemplos:
-
-```cmd
-git commit -m "feat: agregar calendario operacional de cambio horario"
-git commit -m "feat: validar CMg y balance con calendario operacional"
-git commit -m "test: agregar casos de cambio horario"
-git commit -m "docs: documentar calendario operacional"
-```
-
-### 27.6 Actualizar contra `dev`
-
-```cmd
-git fetch origin
-git rebase origin/dev
-```
-
-Si hubo rebase, volver a validar:
-
-```cmd
-python -m compileall src\diferencias_compra
-python -m compileall tests
-python -m pytest tests -q
-```
-
-### 27.7 Push
-
-Si no hubo rebase:
-
-```cmd
-git push
-```
-
-Si hubo rebase:
-
-```cmd
-git push --force-with-lease
-```
-
-### 27.8 Pull Request
-
-Crear PR:
-
-```text
-base: dev
-compare: feature/dst-calendar-v0.3.0
-title: feat: soportar calendario operacional de cambio horario
-```
-
-Descripción sugerida:
-
-```text
-## Resumen
-
-Se agrega soporte formal para calendario operacional de cambio horario en Chile.
-
-Incluye:
-- calendario operacional versionado en config/calendars;
-- soporte para meses con retraso de reloj (+4 cuartos de hora);
-- soporte para meses con adelanto de reloj (-4 cuartos de hora);
-- aceptación controlada de HORA = 25 en CMg cuando el período lo permite;
-- validación de cobertura mensual por Cuarto de Hora;
-- extensión de auditorías bronze, silver y gold;
-- tests específicos de calendario operacional.
-
-## Caso que motiva el cambio
-
-Abril 2026 contiene 2884 cuartos de hora por retraso de reloj. El archivo CMg incluye HORA = 25 para el bloque adicional, lo que es correcto para la fuente, pero era rechazado por validaciones rígidas de HORA 1..24.
-
-## Validaciones ejecutadas
-
-- python -m compileall src\diferencias_compra
-- python -m compileall tests
-- python -m pytest tests -q
-- difcompra construir-bronze-periodo --periodo 202604 --overwrite
-- difcompra construir-silver-periodo --periodo 202604 --overwrite
-- difcompra construir-gold --periodo 202604 --overwrite
-- difcompra construir-gold-auditoria --periodo 202604 --overwrite
-- difcompra construir-reportes --periodo 202604 --overwrite
-- difcompra construir-paquete-revision --periodo 202604 --overwrite
-- difcompra construir-bronze-periodo --periodo 202509 --overwrite
-- difcompra construir-silver-periodo --periodo 202509 --overwrite
-- difcompra construir-gold --periodo 202509 --overwrite
-- difcompra construir-gold-auditoria --periodo 202509 --overwrite
-- difcompra construir-reportes --periodo 202509 --overwrite
-- difcompra construir-paquete-revision --periodo 202509 --overwrite
-- regresión histórica 202505-202512 contra Excel respaldado
-
-## Notas
-
-No se versionan artefactos generados de data, warehouse, reports, publish ni runs.
-```
-
-### 27.9 Release
-
-Después de mergear a `main`:
-
-```cmd
-git switch main
-git pull --ff-only origin main
-git tag -a v0.3.0 -m "Soporte cambio horario Chile"
-git push origin v0.3.0
-```
-
-Título de GitHub Release:
-
-```text
-v0.3.0 - Soporte cambio horario Chile
-```
+1. **PLABACOM vigente es una baseline protegida.**
+2. **Los regímenes históricos adaptan entradas, no redefinen la economía.**
+3. **Los resultados históricos oficiales son diagnóstico, no input.**
+4. **La selección de régimen pertenece a `config/regimes.yml`.**
+5. **Los adapters no codifican las fronteras temporales.**
+6. **El reporting histórico parte del manifest.**
+7. **Los archivos históricos no se vuelven a reinterpretar innecesariamente.**
+8. **Los SHA-256 de provenance se preservan.**
+9. **La regresión pública y privada tienen responsabilidades distintas.**
+10. **Un resultado no se declara válido sólo porque “calza” con un workbook histórico.**
 
 ---
 
-## 28. Advertencias operativas
+## 22. Estado de validación v0.3.9
 
-### 28.1 CMg igual a cero
-
-Indica que existen registros con costo marginal igual a cero. Debe revisarse, pero no necesariamente corresponde a error.
-
-### 28.2 CMg negativo
-
-Indica que existen registros con costo marginal negativo. Debe revisarse técnicamente.
-
-### 28.3 Energía negativa o cero
-
-Puede ocurrir por condiciones operativas reales, microgeneración, PMGD, correcciones o estructuras específicas de balance. Debe revisarse por materialidad, no tratarse automáticamente como error crítico.
-
-### 28.4 Cambio horario
-
-El cambio horario no debe tratarse modificando archivos raw.
-
-Reglas operativas:
+La consolidación multi-régimen fue validada con ejecuciones representativas mediante el dispatcher público:
 
 ```text
-Usar config/calendars/YYYY.yml.
-Mantener Cuarto de Hora como llave operacional.
-Mantener FECHA/HORA/MINUTO y Fecha_Medicion como auditoría.
-Aceptar HORA = 25 solo en períodos configurados con retraso de reloj.
-Aceptar cuatro cuartos menos solo en períodos configurados con adelanto de reloj.
+202406 → PRE-PLABACOM horario
+202504 → PRE-PLABACOM 15 min
+202505 → PLABACOM
 ```
 
-### 28.5 Detalle contractual masivo
+También se mantienen casos de frontera, interior y cambio horario dentro de la matriz de regresión.
 
-La vista `gold.vw_detalle_contrato_15min` puede representar cientos de millones de filas.
-
-Reglas operativas:
+La aceptación incluye:
 
 ```text
-No ejecutar SELECT COUNT(*) global sobre gold.vw_detalle_contrato_15min.
-No exportar gold.vw_detalle_contrato_15min completa sin flujo específico.
-No publicar DuckDB mensual interna como paquete estándar.
-Usar vistas agregadas para reportes ordinarios.
-Generar extractos específicos bajo demanda si una revisión lo requiere.
+suite pública
+regresión temporal horaria
+regresión PRE-PLABACOM 15 min
+regresión PLABACOM
+dispatcher real
+reporting
+workbooks
+provenance
+SHA-256
+cobertura CMg requerida
 ```
 
-### 28.6 Review package no reemplaza DuckDB interna
-
-El paquete mensual de revisión no reemplaza la DuckDB interna. La DuckDB interna sigue siendo el respaldo técnico reproducible del proceso.
+La evidencia corporativa completa no se versiona dentro del repositorio.
 
 ---
 
-## 29. Roadmap técnico
+## 23. Próximo hito
 
-Mejoras recomendadas:
+`v0.3.9` consolida la arquitectura multi-régimen y constituye el checkpoint previo al cierre de `v0.4.0`.
 
-1. Consolidación histórica en `warehouse`.
-2. Generación de extractos controlados bajo demanda.
-3. Dashboard ejecutivo HTML o aplicación web interna.
-4. Exportación PDF formal si el proceso lo requiere.
-5. Automatización CI/CD en GitHub Actions.
-6. Tests adicionales para silver, gold y review.
-7. Documentación técnica por módulo en `docs/`.
-8. Perfiles de ejecución para períodos grandes.
-9. Guía de revisión para terceros autorizados.
-10. Paquete de instalación reproducible para usuarios internos.
-11. Validación automatizada de regresión histórica contra paquetes publicados.
-12. Reporte comparativo pre/post versión para períodos sensibles.
+Las fases restantes se concentran en:
+
+- endurecimiento final del producto;
+- experiencia de distribución/operación;
+- limpieza final de legacy y artefactos temporales;
+- reproducibilidad del entorno;
+- cierre formal de versión.
+
+No se espera que esas tareas redefinan la metodología económica ya validada.
 
 ---
 
-## 30. Glosario
+## Glosario breve
 
 | Término | Definición |
 | --- | --- |
-| Diferencias por Compra | Diferencia entre valorización de retiros en punto de retiro y valorización en punto de compra. |
-| Balance valorizado | Archivo mensual con medidas y valorizaciones asociadas a retiros. |
-| CMg | Costo marginal utilizado para valorización. |
-| Factor de Referenciación | Factor que reparte un punto de retiro hacia nudos nacionales. |
-| Factor de Pérdida | Factor mensual por sistema utilizado para ajustar energía hacia punto de compra. |
-| Punto de retiro armonización | Punto de retiro utilizado en las tablas de Armonización Tarifaria. |
-| Nudo nacional | Nudo resultante de la referenciación para valorización de compra. |
-| Barra CMg | Nomenclatura técnica usada para cruzar con el archivo de costos marginales. |
-| Suministrador actual | Empresa generadora vigente informada por la distribuidora para contratos regulados. |
-| Coordinado estandarizado | Versión formal del suministrador definida mediante diccionario maestro. |
-| Grupo balance base | Código derivado de la distribuidora para construir el nexo con el balance. |
-| Grupo balance override | Excepción por distribuidora y licitación. |
-| Grupo balance final | Resultado entre grupo base y override. |
-| Nombre corto balance | Llave construida para cruzar contratos con `Nombre_Corto` del balance valorizado. |
-| Nombre corto suministrador | Nombre corto del coordinado suministrador. |
-| Calendario operacional | Configuración versionada que define la cantidad esperada de cuartos de hora y reglas temporales del período. |
-| Cambio horario | Evento operacional que puede agregar o quitar cuatro cuartos de hora en un mes. |
-| Retraso de reloj | Evento en que se agrega una hora operacional; puede aparecer `HORA = 25` en CMg. |
-| Adelanto de reloj | Evento en que se omite una hora civil; el mes puede tener cuatro cuartos de hora menos. |
-| Cuarto de Hora | Llave temporal operacional de cálculo. |
-| Fecha_Medicion | Campo civil de auditoría del balance; no es llave de cálculo. |
-| raw | Capa de archivos fuente intactos. |
-| bronze | Capa técnica inicial en Parquet. |
-| silver | Capa preparada, cruzable, mapeada y validada. |
-| gold | Capa de resultados económicos, vistas analíticas, auditoría y exports. |
-| reports | Capa de presentación formal de resultados auditados. |
-| review | Capa de empaquetamiento mensual subible de revisión. |
-| publish | Carpeta de paquetes de revisión. |
-| warehouse | Base analítica mensual DuckDB. |
-| run_id | Identificador único de ejecución. |
-| manifest | Archivo JSON con metadata técnica de una ejecución o paquete. |
-| audit | Esquema o capa de validación técnica y cuadres. |
-| meta | Esquema DuckDB con metadata de ejecución. |
+| Diferencias por Compra | Diferencia económica entre valorización de retiro y valorización de compra. |
+| PLABACOM | Régimen vigente de entradas utilizado por el proceso productivo actual. |
+| PRE-PLABACOM 15 min | Régimen histórico previo con resolución quinceminutal. |
+| PRE-PLABACOM horario | Régimen histórico previo con resolución horaria. |
+| Dispatcher | Componente que selecciona y ejecuta el pipeline correspondiente al régimen. |
+| Adapter | Componente que transforma una fuente física hacia el contrato canónico esperado. |
+| Manifest | Evidencia JSON de una ejecución, inputs, metadata y artefactos. |
+| Provenance | Trazabilidad de la ejecución, incluyendo configuración, commit e inputs. |
+| `SUM_*` | Grupo contractual de retiros regulados ordinarios. |
+| Asignación directa | Caso histórico cuyo retiro identifica explícitamente al suministrador y se asigna 1:1. |
+| CMg | Costo marginal utilizado en la valorización de compra. |
+| FR | Factor de referenciación. |
+| FP | Factor de pérdida. |
+| DuckDB | Motor analítico local usado para cálculo, consultas y auditoría. |
+| Parquet | Formato columnar utilizado por las capas técnicas. |
 
 ---
 
-## Resumen final
+<div align="center">
 
-Este repositorio implementa una arquitectura de datos por capas para automatizar el cálculo mensual de Diferencias por Compra.
+### Resultado
 
-La capa `bronze` transforma insumos mensuales, semestrales y anuales a Parquet con evidencia de ejecución, validando estructura, campos críticos y calendario operacional.
+**Un mismo proceso económico, tres regímenes de entrada, un dispatcher, una trazabilidad común y una regresión que protege el presente mientras permite recalcular el pasado.**
 
-La capa `silver` prepara la información de cálculo, aplicando diccionarios, mappings, factores de referenciación, factores de pérdida, CMg de compra y controles de cobertura.
-
-La capa `gold` calcula la base valorizada, aplica prorratas contractuales, genera vistas analíticas, ejecuta auditoría integral y exporta resultados controlados.
-
-La capa `reports` genera reportes formales desde los resultados auditados de `gold`.
-
-La capa `review` genera el paquete mensual subible de revisión: Excel, manifest, checksums y README.
-
-La DuckDB mensual queda como motor interno de cálculo y respaldo técnico. El paquete `publish` queda como artefacto estándar de revisión.
-
-El calendario operacional permite tratar formalmente meses con cambio horario sin alterar archivos raw y manteniendo `Cuarto de Hora` como llave temporal del cálculo.
-
-El objetivo final es disponer de una automatización mensual reproducible, auditable, técnicamente defendible y apta para revisión profesional.
+</div>

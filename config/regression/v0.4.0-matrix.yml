@@ -1,0 +1,44 @@
+schema_version: 1
+version: "0.4.0"
+policy:
+  dispatcher_is_source_of_regime: true
+  current_workbook_frozen: true
+  official_results_are_diagnostic_only: true
+  public_private_two_level: true
+cases:
+  - id: hourly_interior_dst
+    periodo: "202404"
+    expected_regime: pre_plabacom_hourly_v1
+    resolution_minutes: 60
+    role: [interior, dst]
+    dispatcher_required: false
+  - id: hourly_boundary
+    periodo: "202406"
+    expected_regime: pre_plabacom_hourly_v1
+    resolution_minutes: 60
+    role: [boundary]
+    dispatcher_required: true
+  - id: pre15_boundary
+    periodo: "202407"
+    expected_regime: pre_plabacom_15m_v1
+    resolution_minutes: 15
+    role: [boundary, light_evidence]
+    dispatcher_required: false
+  - id: pre15_interior_dst
+    periodo: "202504"
+    expected_regime: pre_plabacom_15m_v1
+    resolution_minutes: 15
+    role: [interior, dst]
+    dispatcher_required: true
+  - id: plabacom_boundary
+    periodo: "202505"
+    expected_regime: plabacom_15m_v1
+    resolution_minutes: 15
+    role: [boundary]
+    dispatcher_required: true
+  - id: plabacom_interior_dst
+    periodo: "202604"
+    expected_regime: plabacom_15m_v1
+    resolution_minutes: 15
+    role: [interior, dst]
+    dispatcher_required: false

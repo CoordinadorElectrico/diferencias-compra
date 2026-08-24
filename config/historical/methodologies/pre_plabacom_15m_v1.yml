@@ -1,0 +1,50 @@
+schema_version: 1
+methodology_id: diferencias_compra_pre_plabacom_15m_v1
+pipeline_id: pre_plabacom_15m_calculation_v1
+regime_id: pre_plabacom_15m_v1
+adapter_id: pre_plabacom_15m_adapter_v1
+resolution_minutes: 15
+status: evidence_validated
+description: >-
+  Metodología de Diferencias por Compra para fuentes PRE-PLABACOM de
+  15 minutos. Reutiliza componentes económicos silver/gold mediante un
+  puente de compatibilidad aislado.
+stage_order:
+  - selection
+  - workspace
+  - bridge
+  - factor_loss
+  - silver_contracts
+  - silver_balance
+  - required_cmg
+  - silver_base_purchase
+  - silver_contract_coverage
+  - gold
+  - official_comparison
+  - manifest
+policies:
+  temporal_key: intervalo_operacional
+  civil_timestamp_is_primary_key: false
+  source_values_preserved: true
+  required_cmg_coverage: strict
+  silver_cmg_coverage_policy: required_calculation_keys
+  silver_contract_coverage_policy: allow_zero_economic_base_without_contract
+  balance_mapping_overlay_policy: augment_without_override
+  source_wide_cmg_coverage: descriptive
+  plabacom_pipeline_modified: false
+comparison:
+  policy_id: pre_plabacom_15m_official_reference_v1
+  policy_file: config/historical/comparisons/pre_plabacom_15m_v1.yml
+  primary_sheet: RESULTADOS x CONTRATO
+  secondary_sheet: INFORME
+  energy_abs_tolerance_kwh: 0.01
+  money_abs_tolerance_clp: 0.01
+  relative_tolerance: 1.0e-10
+baseline:
+  candidate_reference: pre15-202504-recalculated-v1
+  reference: pre15-202504-recalculated-v1
+  reference_period: "202504"
+  source_reference: pre15-202504-official-known-defective-v1
+  status: frozen
+  evidence_package_sha256: a09e4fecd299df4f727c5a31166b92e800dff7ead33d6af0da4f513a873cf5e1
+  evidence_periods: ["202504", "202502"]

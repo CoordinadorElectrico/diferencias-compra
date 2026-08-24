@@ -1,0 +1,27 @@
+schema_version: 1
+require_contiguous_coverage: true
+
+regimes:
+  - regime_id: pre_plabacom_hourly_v1
+    valid_from: null
+    valid_to: "202406"
+    source_family: pre_plabacom
+    resolution_minutes: 60
+    status: supported
+    description: "Balance de Energía PRE-PLABACOM con resolución horaria."
+
+  - regime_id: pre_plabacom_15m_v1
+    valid_from: "202407"
+    valid_to: "202504"
+    source_family: pre_plabacom
+    resolution_minutes: 15
+    status: supported
+    description: "Balance de Energía PRE-PLABACOM con resolución de 15 minutos."
+
+  - regime_id: plabacom_15m_v1
+    valid_from: "202505"
+    valid_to: null
+    source_family: plabacom
+    resolution_minutes: 15
+    status: supported
+    description: "Flujo productivo vigente PLABACOM con resolución de 15 minutos."

@@ -3,7 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
+import click
 import typer
+from rich.console import Console
+from rich.table import Table
 
 from diferencias_compra.audit.checks_inputs import inspect_inputs, render_report
 from diferencias_compra.bronze.balance import (
@@ -38,6 +41,14 @@ from diferencias_compra.bronze.mappings import (
     build_bronze_mappings,
     render_bronze_mappings_report,
 )
+from diferencias_compra.execution.dispatcher import (
+    PipelineDispatchError,
+    build_period,
+    render_period_build_report,
+)
+from diferencias_compra.execution.historical import HistoricalPipelineError
+from diferencias_compra.execution.models import RegimeError
+from diferencias_compra.execution.resolver import resolve_regime
 from diferencias_compra.gold.auditoria import (
     build_gold_auditoria,
     render_gold_auditoria_report,
@@ -62,6 +73,16 @@ from diferencias_compra.gold.views import (
     build_gold_views,
     render_gold_views_report,
 )
+from diferencias_compra.historical.cli import historical_app
+from diferencias_compra.reporting.cli import app as reporting_app
+from diferencias_compra.reports.builder import (
+    build_reports_layer,
+    render_reports_layer_report,
+)
+from diferencias_compra.review.package import (
+    build_review_package,
+    render_package_report,
+)
 from diferencias_compra.silver.balance_mapeado import (
     build_silver_balance_mapeado,
     render_silver_balance_mapeado_report,
@@ -82,17 +103,15 @@ from diferencias_compra.silver.contratos import (
     build_silver_contratos,
     render_silver_contratos_report,
 )
-from diferencias_compra.reports.builder import (
-    build_reports_layer,
-    render_reports_layer_report,
-)
-from diferencias_compra.review.package import build_review_package, render_package_report
 
 app = typer.Typer(
     name="difcompra",
     help="CLI para la automatización del cálculo de Diferencias por Compra.",
     no_args_is_help=True,
 )
+
+app.add_typer(historical_app, name="historico")
+app.add_typer(reporting_app, name="reportes")
 
 
 @app.callback()
@@ -116,6 +135,136 @@ def _raise_if_report_failed(report: dict) -> None:
     critical_errors = int(summary.get("critical_errors", 0) or 0)
 
     if status == "fail" or critical_errors > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("resolver-regimen")
+def resolver_regimen(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202505.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+) -> None:
+    """Resuelve el régimen operacional aplicable sin ejecutar ningún cálculo."""
+    try:
+        resolved = resolve_regime(periodo=periodo, root=root)
+    except RegimeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--periodo") from exc
+
+    definition = resolved.definition
+    console = Console()
+    table = Table(title="Régimen operacional", show_header=False)
+    table.add_column("Campo", style="bold")
+    table.add_column("Valor")
+    table.add_row("Período", resolved.periodo)
+    table.add_row("Régimen", resolved.regime_id)
+    table.add_row("Fuente", resolved.source_family.value)
+    table.add_row("Resolución", f"{resolved.resolution_minutes} min")
+    table.add_row("Estado", resolved.status.value)
+    table.add_row("Ejecutable", "sí" if resolved.executable else "no")
+    table.add_row("Desde", definition.valid_from or "sin límite inferior")
+    table.add_row("Hasta", definition.valid_to or "sin límite superior")
+    console.print(table)
+
+    if not resolved.executable:
+        console.print(
+            "[yellow]El régimen está registrado para descubrimiento y todavía no está "
+            "habilitado para cálculo.[/yellow]"
+        )
+
+
+@app.command("construir-periodo")
+def construir_periodo(
+    periodo: str = typer.Option(
+        ...,
+        "--periodo",
+        "-p",
+        help="Período mensual en formato YYYYMM. Ejemplo: 202505.",
+    ),
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Ruta raíz del desarrollo. Por defecto se detecta desde el directorio actual.",
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Sobrescribe salidas existentes de todas las etapas del período.",
+    ),
+    hash_archivos: bool = typer.Option(
+        False,
+        "--hash-archivos",
+        help=(
+            "Calcula SHA-256 de inputs pesados cuando la etapa lo soporte. "
+            "Puede aumentar significativamente el tiempo de ejecución."
+        ),
+    ),
+    continuar_si_falla: bool = typer.Option(
+        False,
+        "--continuar-si-falla",
+        help=(
+            "Continúa con capas posteriores aunque una capa anterior falle. "
+            "Por defecto se detiene ante el primer fallo."
+        ),
+    ),
+    normalized_dir: Optional[Path] = typer.Option(
+        None,
+        "--normalized-dir",
+        help="Carpeta normalizada para un régimen histórico.",
+    ),
+    factor_perdida: Optional[Path] = typer.Option(
+        None,
+        "--factor-perdida",
+        help="Factor de pérdida mensual para un régimen histórico.",
+    ),
+    official_result: Optional[Path] = typer.Option(
+        None,
+        "--official-result",
+        help="Resultado histórico usado sólo como diagnóstico.",
+    ),
+    workspace_root: Optional[Path] = typer.Option(
+        None,
+        "--workspace-root",
+        help="Workspace aislado para un régimen histórico.",
+    ),
+    threads: int = typer.Option(2, "--threads", min=1, max=8),
+) -> None:
+    """Construye integralmente un período mediante su régimen ejecutable."""
+    try:
+        kwargs = {
+            "periodo": periodo,
+            "root": root,
+            "overwrite": overwrite,
+            "compute_hash": hash_archivos,
+            "fail_fast": not continuar_si_falla,
+            "verbose": True,
+        }
+        if normalized_dir is not None:
+            kwargs["normalized_dir"] = normalized_dir
+        if factor_perdida is not None:
+            kwargs["factor_loss_path"] = factor_perdida
+        if official_result is not None:
+            kwargs["official_result_path"] = official_result
+        if workspace_root is not None:
+            kwargs["workspace_root"] = workspace_root
+        if threads != 2:
+            kwargs["threads"] = threads
+        report = build_period(**kwargs)
+    except RegimeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--periodo") from exc
+    except (PipelineDispatchError, HistoricalPipelineError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    render_period_build_report(report)
+
+    if report["summary"]["status"] == "fail":
         raise typer.Exit(code=1)
 
 
