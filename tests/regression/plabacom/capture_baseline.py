@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
+from dataclasses import dataclass
 from datetime import date, datetime
 from importlib import metadata
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Sequence
 
 import duckdb
 import pyarrow.parquet as pq
@@ -19,6 +21,25 @@ from diferencias_compra.io.hashing import sha256_file
 
 
 BASELINE_SCHEMA_VERSION = 1
+
+PERIODO_PATTERN = re.compile(r"^\d{6}$")
+GIT_COMMIT_PATTERN = re.compile(r"^[0-9a-fA-F]{40}$")
+SHA256_PATTERN = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+@dataclass(frozen=True, slots=True)
+class BaselineProvenanceExpectation:
+    baseline_reference: str
+    expected_commit: str
+    expected_tag: str
+
+
+@dataclass(frozen=True, slots=True)
+class GitState:
+    commit: str | None
+    tag: str | None
+    dirty: bool | None
+
 
 BRONZE_FILES = {
     "balance_valorizado_regulado_15min": "balance_valorizado_regulado_15min.parquet",
@@ -101,7 +122,7 @@ VOLATILE_MANIFEST_KEYS = {
 }
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Captura un baseline semántico del flujo PLABACOM existente. "
@@ -133,7 +154,88 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Permite reemplazar explícitamente un baseline ya existente.",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--baseline-reference",
+        default=None,
+        help=(
+            "Referencia autoritativa del golden, por ejemplo v0.3.1. "
+            "Debe utilizarse junto con --expected-commit y --expected-tag."
+        ),
+    )
+    parser.add_argument(
+        "--expected-commit",
+        default=None,
+        help=(
+            "SHA Git completo de 40 caracteres que debe coincidir exactamente con HEAD. "
+            "Debe utilizarse junto con --baseline-reference y --expected-tag."
+        ),
+    )
+    parser.add_argument(
+        "--expected-tag",
+        default=None,
+        help=(
+            "Tag Git exacto que debe apuntar a HEAD. "
+            "Debe utilizarse junto con --baseline-reference y --expected-commit."
+        ),
+    )
+    return parser.parse_args(argv)
+
+
+def validate_periodo_argument(periodo: str) -> str:
+    normalized = str(periodo).strip()
+    if not PERIODO_PATTERN.fullmatch(normalized):
+        raise ValueError(
+            f"El período debe tener formato YYYYMM. Valor recibido: {periodo!r}"
+        )
+
+    month = int(normalized[4:6])
+    if month < 1 or month > 12:
+        raise ValueError(
+            f"El mes del período debe estar entre 01 y 12. Valor recibido: {periodo!r}"
+        )
+
+    return normalized
+
+
+def resolve_authoritative_expectation(
+    args: argparse.Namespace,
+) -> BaselineProvenanceExpectation | None:
+    values = {
+        "--baseline-reference": args.baseline_reference,
+        "--expected-commit": args.expected_commit,
+        "--expected-tag": args.expected_tag,
+    }
+    present = {name for name, value in values.items() if value is not None}
+
+    if not present:
+        return None
+
+    if len(present) != len(values):
+        missing = sorted(set(values) - present)
+        raise ValueError(
+            "La captura autoritativa requiere los tres argumentos: "
+            "--baseline-reference, --expected-commit y --expected-tag. "
+            f"Faltan: {', '.join(missing)}"
+        )
+
+    baseline_reference = str(args.baseline_reference).strip()
+    expected_commit = str(args.expected_commit).strip().lower()
+    expected_tag = str(args.expected_tag).strip()
+
+    if not baseline_reference:
+        raise ValueError("--baseline-reference no puede estar vacío.")
+    if not expected_tag:
+        raise ValueError("--expected-tag no puede estar vacío.")
+    if not GIT_COMMIT_PATTERN.fullmatch(expected_commit):
+        raise ValueError(
+            "--expected-commit debe ser un SHA Git completo de 40 caracteres hexadecimales."
+        )
+
+    return BaselineProvenanceExpectation(
+        baseline_reference=baseline_reference,
+        expected_commit=expected_commit,
+        expected_tag=expected_tag,
+    )
 
 
 def run_git(root: Path, *args: str) -> str | None:
@@ -144,12 +246,101 @@ def run_git(root: Path, *args: str) -> str | None:
             check=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
     except (OSError, subprocess.CalledProcessError):
         return None
 
-    value = result.stdout.strip()
-    return value or None
+    return result.stdout.strip()
+
+
+def run_git_required(root: Path, *args: str) -> str:
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except OSError as exc:
+        raise RuntimeError(
+            "Git no está disponible y no puede validarse una captura autoritativa."
+        ) from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "").strip()
+        raise RuntimeError(
+            f"Falló la validación Git autoritativa: git {' '.join(args)}. "
+            f"Detalle: {detail or 'sin detalle'}"
+        ) from exc
+
+    return result.stdout.strip()
+
+
+def capture_git_state(
+    root: Path,
+    expectation: BaselineProvenanceExpectation | None,
+) -> GitState:
+    if expectation is None:
+        commit = run_git(root, "rev-parse", "HEAD")
+        tag = run_git(root, "describe", "--tags", "--exact-match", "HEAD")
+        status = run_git(root, "status", "--porcelain=v1", "--untracked-files=all")
+        return GitState(
+            commit=commit or None,
+            tag=tag or None,
+            dirty=None if status is None else bool(status),
+        )
+
+    commit = run_git_required(root, "rev-parse", "HEAD").lower()
+    status = run_git_required(
+        root,
+        "status",
+        "--porcelain=v1",
+        "--untracked-files=all",
+    )
+    tag = run_git_required(root, "describe", "--tags", "--exact-match", "HEAD")
+    tagged_commit = run_git_required(
+        root,
+        "rev-list",
+        "-n",
+        "1",
+        expectation.expected_tag,
+    ).lower()
+
+    if status:
+        preview = "\n".join(status.splitlines()[:20])
+        raise RuntimeError(
+            "La captura autoritativa exige un worktree Git limpio. "
+            f"Cambios detectados:\n{preview}"
+        )
+
+    if commit != expectation.expected_commit:
+        raise RuntimeError(
+            "HEAD no coincide con el commit autoritativo esperado. "
+            f"Esperado={expectation.expected_commit} actual={commit}"
+        )
+
+    if tag != expectation.expected_tag:
+        raise RuntimeError(
+            "HEAD no tiene el tag autoritativo exacto esperado. "
+            f"Esperado={expectation.expected_tag!r} actual={tag!r}"
+        )
+
+    if tagged_commit != expectation.expected_commit:
+        raise RuntimeError(
+            "El tag autoritativo no apunta al commit esperado. "
+            f"Tag={expectation.expected_tag!r} "
+            f"esperado={expectation.expected_commit} actual={tagged_commit}"
+        )
+
+    return GitState(
+        commit=commit,
+        tag=tag,
+        dirty=False,
+    )
 
 
 def package_version() -> str | None:
@@ -665,15 +856,186 @@ def capture_artifact_sizes(cfg: ProjectConfig) -> dict[str, int]:
     }
 
 
-def build_baseline(cfg: ProjectConfig) -> dict[str, Any]:
+def validate_baseline_complete(
+    baseline: dict[str, Any],
+    *,
+    expectation: BaselineProvenanceExpectation | None,
+) -> None:
+    required_top_level = {
+        "baseline_schema_version",
+        "identity",
+        "calendar",
+        "inputs",
+        "bronze",
+        "silver",
+        "gold",
+        "review_workbook",
+        "review_manifest",
+        "informational_sizes_bytes",
+    }
+    missing_top_level = sorted(required_top_level - set(baseline))
+    if missing_top_level:
+        raise RuntimeError(
+            "Baseline incompleto. Faltan bloques: " + ", ".join(missing_top_level)
+        )
+
+    identity = baseline["identity"]
+    if not isinstance(identity, dict):
+        raise RuntimeError("Baseline incompleto: identity debe ser un objeto.")
+
+    validate_periodo_argument(str(identity.get("periodo", "")))
+
+    inputs = baseline["inputs"]
+    if not isinstance(inputs, list) or not inputs:
+        raise RuntimeError("Baseline incompleto: no se identificaron inputs.")
+
+    for index, item in enumerate(inputs):
+        if not isinstance(item, dict):
+            raise RuntimeError(f"Baseline incompleto: inputs[{index}] no es un objeto.")
+
+        logical_name = str(item.get("logical_name", "")).strip()
+        path = str(item.get("path", "")).strip()
+        sha256 = str(item.get("sha256", "")).strip().lower()
+        size_bytes = item.get("size_bytes")
+
+        if not logical_name or not path:
+            raise RuntimeError(
+                f"Baseline incompleto: inputs[{index}] no tiene logical_name/path válidos."
+            )
+        if not SHA256_PATTERN.fullmatch(sha256):
+            raise RuntimeError(
+                f"Baseline incompleto: input {logical_name!r} no tiene SHA-256 válido."
+            )
+        if not isinstance(size_bytes, int) or size_bytes < 0:
+            raise RuntimeError(
+                f"Baseline incompleto: input {logical_name!r} no tiene size_bytes válido."
+            )
+
+    for layer_name, expected_files in (
+        ("bronze", BRONZE_FILES),
+        ("silver", SILVER_FILES),
+    ):
+        layer = baseline[layer_name]
+        if not isinstance(layer, dict):
+            raise RuntimeError(f"Baseline incompleto: {layer_name} debe ser un objeto.")
+
+        missing = sorted(set(expected_files) - set(layer))
+        if missing:
+            raise RuntimeError(
+                f"Baseline incompleto: faltan outputs {layer_name}: {', '.join(missing)}"
+            )
+
+        for logical_name in expected_files:
+            payload = layer[logical_name]
+            if not isinstance(payload, dict):
+                raise RuntimeError(
+                    f"Baseline incompleto: {layer_name}.{logical_name} debe ser un objeto."
+                )
+            if not str(payload.get("path", "")).strip():
+                raise RuntimeError(
+                    f"Baseline incompleto: {layer_name}.{logical_name} no tiene path."
+                )
+            schema = payload.get("schema")
+            metrics = payload.get("metrics")
+            if not isinstance(schema, list) or not schema:
+                raise RuntimeError(
+                    f"Baseline incompleto: {layer_name}.{logical_name} no tiene schema."
+                )
+            if not isinstance(metrics, dict):
+                raise RuntimeError(
+                    f"Baseline incompleto: {layer_name}.{logical_name} no tiene metrics."
+                )
+            row_count = metrics.get("row_count")
+            if not isinstance(row_count, int) or row_count <= 0:
+                raise RuntimeError(
+                    f"Baseline incompleto: {layer_name}.{logical_name} tiene row_count inválido."
+                )
+
+    gold = baseline["gold"]
+    if not isinstance(gold, dict) or not str(gold.get("path", "")).strip():
+        raise RuntimeError("Baseline incompleto: gold no tiene path válido.")
+
+    gold_objects = gold.get("objects")
+    if not isinstance(gold_objects, dict):
+        raise RuntimeError("Baseline incompleto: gold.objects debe ser un objeto.")
+
+    missing_gold = sorted(set(GOLD_OBJECTS) - set(gold_objects))
+    if missing_gold:
+        raise RuntimeError(
+            "Baseline incompleto: faltan objetos Gold/Audit: " + ", ".join(missing_gold)
+        )
+
+    for full_name in GOLD_OBJECTS:
+        payload = gold_objects[full_name]
+        if not isinstance(payload, dict):
+            raise RuntimeError(
+                f"Baseline incompleto: gold.objects[{full_name!r}] debe ser un objeto."
+            )
+        if not isinstance(payload.get("schema"), list) or not payload["schema"]:
+            raise RuntimeError(
+                f"Baseline incompleto: {full_name} no tiene schema."
+            )
+        if not isinstance(payload.get("metrics"), dict):
+            raise RuntimeError(
+                f"Baseline incompleto: {full_name} no tiene metrics."
+            )
+
+    workbook = baseline["review_workbook"]
+    if not isinstance(workbook, dict) or not str(workbook.get("path", "")).strip():
+        raise RuntimeError("Baseline incompleto: review_workbook no tiene path válido.")
+    sheet_names = workbook.get("sheet_names")
+    sheets = workbook.get("sheets")
+    if not isinstance(sheet_names, list) or not sheet_names:
+        raise RuntimeError("Baseline incompleto: review_workbook no tiene hojas.")
+    if not isinstance(sheets, list) or len(sheets) != len(sheet_names):
+        raise RuntimeError(
+            "Baseline incompleto: review_workbook.sheets no coincide con sheet_names."
+        )
+
+    review_manifest = baseline["review_manifest"]
+    if not isinstance(review_manifest, dict):
+        raise RuntimeError("Baseline incompleto: review_manifest debe ser un objeto.")
+    if not str(review_manifest.get("path", "")).strip():
+        raise RuntimeError("Baseline incompleto: review_manifest no tiene path válido.")
+    if not isinstance(review_manifest.get("normalized"), dict):
+        raise RuntimeError(
+            "Baseline incompleto: review_manifest.normalized debe ser un objeto."
+        )
+
+    if expectation is None:
+        return
+
+    provenance = baseline.get("baseline_provenance")
+    if not isinstance(provenance, dict):
+        raise RuntimeError(
+            "Baseline autoritativo incompleto: falta baseline_provenance."
+        )
+
+    expected_provenance = {
+        "baseline_reference": expectation.baseline_reference,
+        "git_commit": expectation.expected_commit,
+        "git_tag": expectation.expected_tag,
+        "git_dirty": False,
+    }
+    if provenance != expected_provenance:
+        raise RuntimeError(
+            "Baseline autoritativo incompleto: baseline_provenance no coincide "
+            f"con la referencia esperada. Esperado={expected_provenance!r} "
+            f"actual={provenance!r}"
+        )
+
+
+def build_baseline(
+    cfg: ProjectConfig,
+    *,
+    expectation: BaselineProvenanceExpectation | None = None,
+) -> dict[str, Any]:
     root = cfg.root
-    git_commit = run_git(root, "rev-parse", "HEAD")
-    git_tag = run_git(root, "describe", "--tags", "--exact-match")
-    git_status = run_git(root, "status", "--porcelain")
+    git_state = capture_git_state(root, expectation)
 
     layers = capture_parquet_layers(cfg)
 
-    return {
+    baseline: dict[str, Any] = {
         "baseline_schema_version": BASELINE_SCHEMA_VERSION,
         "identity": {
             "periodo": cfg.periodo,
@@ -681,9 +1043,9 @@ def build_baseline(cfg: ProjectConfig) -> dict[str, Any]:
             "mes": cfg.mes,
             "semestre": cfg.semestre,
             "captured_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-            "git_commit": git_commit,
-            "git_tag": git_tag,
-            "git_dirty": bool(git_status),
+            "git_commit": git_state.commit,
+            "git_tag": git_state.tag,
+            "git_dirty": git_state.dirty,
             "package_version": package_version(),
             "python_version": sys.version.split()[0],
         },
@@ -709,10 +1071,22 @@ def build_baseline(cfg: ProjectConfig) -> dict[str, Any]:
         "informational_sizes_bytes": capture_artifact_sizes(cfg),
     }
 
+    if expectation is not None:
+        baseline["baseline_provenance"] = {
+            "baseline_reference": expectation.baseline_reference,
+            "git_commit": expectation.expected_commit,
+            "git_tag": expectation.expected_tag,
+            "git_dirty": False,
+        }
+
+    return baseline
+
 
 def main() -> int:
     args = parse_args()
-    cfg = load_project_config(periodo=args.periodo, root=args.root)
+    periodo = validate_periodo_argument(args.periodo)
+    expectation = resolve_authoritative_expectation(args)
+    cfg = load_project_config(periodo=periodo, root=args.root)
 
     output_path = args.output
     if output_path is None:
@@ -735,9 +1109,10 @@ def main() -> int:
             "Use --overwrite solo después de una revisión explícita."
         )
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    baseline = build_baseline(cfg, expectation=expectation)
+    validate_baseline_complete(baseline, expectation=expectation)
 
-    baseline = build_baseline(cfg)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
         json.dumps(json_safe(baseline), ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
@@ -748,6 +1123,9 @@ def main() -> int:
     print(f"Git commit: {baseline['identity']['git_commit']}")
     print(f"Git tag: {baseline['identity']['git_tag']}")
     print(f"Git dirty: {baseline['identity']['git_dirty']}")
+    if expectation is not None:
+        print(f"Baseline reference: {expectation.baseline_reference}")
+        print("Captura autoritativa: PASS")
     print(f"Inputs identificados: {len(baseline['inputs'])}")
     print("El capturador no ejecutó cálculos ni modificó outputs productivos.")
 
