@@ -53,7 +53,7 @@ def test_discovery_is_non_invasive_deterministic_and_idempotent(
     assert _sha256(source) == source_before
     assert _sha256(regimes) == regimes_before
     observer = first.payloads["inventory.json"]["observer"]
-    assert observer["selection"]["regime_status"] == "discovery"
+    assert observer["selection"]["regime_status"] == "supported"
     assert observer["promotes_regime"] is False
     assert observer["calculation_performed"] is False
 

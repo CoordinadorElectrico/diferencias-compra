@@ -43,8 +43,8 @@ def test_inventory_resolves_discovery_without_promoting_regime(tmp_path: Path) -
 
     selection = inventory["observer"]["selection"]
     assert selection["regime_id"] == "pre_plabacom_hourly_v1"
-    assert selection["regime_status"] == "discovery"
-    assert selection["executable"] is False
+    assert selection["regime_status"] == "supported"
+    assert selection["executable"] is True
     assert inventory["observer"]["promotes_regime"] is False
     assert inventory["observer"]["calculation_performed"] is False
     assert len(inventory["observer"]["registry"]["sha256"]) == 64

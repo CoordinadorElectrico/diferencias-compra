@@ -134,11 +134,22 @@ def test_construir_periodo_returns_exit_code_one_on_pipeline_failure(
 
 
 @pytest.mark.parametrize("periodo", ("202406", "202407", "202504"))
-def test_construir_periodo_rejects_discovery_regimes(periodo: str) -> None:
+def test_construir_periodo_historical_requires_execution_inputs(
+    periodo: str,
+) -> None:
     result = RUNNER.invoke(
         cli.app,
         [COMMAND_NAME, "--periodo", periodo, "--root", str(ROOT)],
     )
 
-    assert result.exit_code == 2
-    assert "discovery" in result.output
+    assert result.exit_code == 1
+    diagnostic = result.output
+    if result.exception is not None:
+        diagnostic = f"{diagnostic}\n{result.exception}"
+    for option in (
+        "--normalized-dir",
+        "--factor-perdida",
+        "--official-result",
+        "--workspace-root",
+    ):
+        assert option in diagnostic

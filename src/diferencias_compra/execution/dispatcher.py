@@ -53,13 +53,21 @@ class PipelineDispatcher:
     ) -> None:
         self.resolver = resolver
         self.audit_enabled = audit_enabled
-        configured = (
-            {
+        if pipelines is None:
+            # Import diferido: evita ciclos al importar metadata desde
+            # historical.catalog durante la inicialización de paquetes.
+            from diferencias_compra.execution.historical import (
+                PrePlabacom15mPipeline,
+                PrePlabacomHourlyPipeline,
+            )
+
+            configured: Mapping[str, PeriodPipeline] = {
+                "pre_plabacom_hourly_v1": PrePlabacomHourlyPipeline(),
+                "pre_plabacom_15m_v1": PrePlabacom15mPipeline(),
                 PLABACOM_REGIME_ID: CurrentPlabacomPipeline(),
             }
-            if pipelines is None
-            else pipelines
-        )
+        else:
+            configured = pipelines
         self.pipelines = dict(configured)
 
     @classmethod
@@ -125,6 +133,11 @@ def build_period(
     compute_hash: bool = False,
     fail_fast: bool = True,
     verbose: bool = True,
+    normalized_dir: Path | None = None,
+    factor_loss_path: Path | None = None,
+    official_result_path: Path | None = None,
+    workspace_root: Path | None = None,
+    threads: int = 2,
 ) -> Report:
     """Construye un período mediante el pipeline autorizado por su régimen."""
     request = CurrentPipelineRequest(
@@ -134,6 +147,11 @@ def build_period(
         compute_hash=compute_hash,
         fail_fast=fail_fast,
         verbose=verbose,
+        normalized_dir=normalized_dir,
+        factor_loss_path=factor_loss_path,
+        official_result_path=official_result_path,
+        workspace_root=workspace_root,
+        threads=threads,
     )
     return PipelineDispatcher.from_project(root).build(request)
 

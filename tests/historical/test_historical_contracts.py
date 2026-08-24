@@ -220,14 +220,14 @@ def test_contract_resolutions_match_regime_registry(
         assert regime is not None, contract.regime_id
         assert int(regime["resolution_minutes"]) == contract.resolution_minutes
 
-def test_historical_regimes_remain_discovery(
+def test_historical_regimes_are_supported(
     registry: HistoricalContractRegistry,
 ) -> None:
     regimes = _load_yaml(ROOT / "config" / "regimes.yml")
     for regime_id in ("pre_plabacom_hourly_v1", "pre_plabacom_15m_v1"):
         regime = _find_regime(regimes, regime_id)
         assert regime is not None
-        assert regime["status"] == "discovery"
+        assert regime["status"] == "supported"
 
 def test_contracts_do_not_duplicate_regime_date_boundaries() -> None:
     forbidden_keys = {

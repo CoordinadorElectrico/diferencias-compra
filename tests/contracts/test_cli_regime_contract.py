@@ -86,7 +86,7 @@ def test_resolver_regimen_reports_hourly_boundary() -> None:
     assert result.exit_code == 0
     assert "pre_plabacom_hourly_v1" in result.stdout
     assert "60" in result.stdout
-    assert "discovery" in result.stdout
+    assert "supported" in result.stdout
 
 
 def test_resolver_regimen_reports_plabacom_boundary() -> None:

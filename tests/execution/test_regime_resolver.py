@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from diferencias_compra.execution.models import (
-    RegimeNotExecutableError,
     RegimeStatus,
     SourceFamily,
 )
@@ -27,21 +26,21 @@ def resolver() -> RegimeResolver:
             "pre_plabacom_hourly_v1",
             SourceFamily.PRE_PLABACOM,
             60,
-            RegimeStatus.DISCOVERY,
+            RegimeStatus.SUPPORTED,
         ),
         (
             "202407",
             "pre_plabacom_15m_v1",
             SourceFamily.PRE_PLABACOM,
             15,
-            RegimeStatus.DISCOVERY,
+            RegimeStatus.SUPPORTED,
         ),
         (
             "202504",
             "pre_plabacom_15m_v1",
             SourceFamily.PRE_PLABACOM,
             15,
-            RegimeStatus.DISCOVERY,
+            RegimeStatus.SUPPORTED,
         ),
         (
             "202505",
@@ -92,10 +91,19 @@ def test_plabacom_regime_is_executable(resolver: RegimeResolver) -> None:
     assert resolved.regime_id == "plabacom_15m_v1"
 
 
-@pytest.mark.parametrize("periodo", ("202406", "202407", "202504"))
-def test_discovery_regimes_are_not_executable(
+@pytest.mark.parametrize(
+    ("periodo", "regime_id"),
+    (
+        ("202406", "pre_plabacom_hourly_v1"),
+        ("202407", "pre_plabacom_15m_v1"),
+        ("202504", "pre_plabacom_15m_v1"),
+    ),
+)
+def test_historical_regimes_are_executable(
     resolver: RegimeResolver,
     periodo: str,
+    regime_id: str,
 ) -> None:
-    with pytest.raises(RegimeNotExecutableError, match="discovery"):
-        resolver.resolve_for_execution(periodo)
+    resolved = resolver.resolve_for_execution(periodo)
+    assert resolved.executable is True
+    assert resolved.regime_id == regime_id

@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated, NoReturn
 
+import click
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -31,8 +32,8 @@ from diferencias_compra.historical.hourly_calculation.cli import (
 historical_app = typer.Typer(
     name="historico",
     help=(
-        "Herramientas para descubrir, normalizar y calcular regímenes históricos "
-        "de forma aislada. No habilitan regímenes en el dispatcher general."
+        "Herramientas directas para descubrir, normalizar y calcular regímenes "
+        "históricos; la ejecución integral productiva usa construir-periodo."
     ),
     no_args_is_help=True,
 )
@@ -71,7 +72,7 @@ def _render_result(
 
 
 def _raise_discovery_error(exc: Exception) -> NoReturn:
-    raise typer.ClickException(str(exc)) from exc
+    raise click.ClickException(str(exc)) from exc
 
 
 @historical_app.command("inventariar")

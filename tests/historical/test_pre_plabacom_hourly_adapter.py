@@ -55,7 +55,7 @@ def _resolved(periodo: str = "202405") -> ResolvedRegime:
             valid_to=None,
             source_family=SourceFamily.PRE_PLABACOM,
             resolution_minutes=60,
-            status=RegimeStatus.DISCOVERY,
+            status=RegimeStatus.SUPPORTED,
             description="PRE-PLABACOM horario para test.",
         ),
     )
@@ -312,7 +312,7 @@ def test_hourly_adapter_normalizes_native_60_minute_sources(
 
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
     assert manifest["adapter_id"] == adapter.PRE_PLABACOM_HOURLY_ADAPTER_ID
-    assert manifest["selection"]["regime_status"] == "discovery"
+    assert manifest["selection"]["regime_status"] == "supported"
     assert manifest["provenance"]["no_resampling"] is True
 
 
@@ -393,7 +393,7 @@ def test_hourly_adapter_rejects_other_regime(
             valid_to=None,
             source_family=SourceFamily.PRE_PLABACOM,
             resolution_minutes=15,
-            status=RegimeStatus.DISCOVERY,
+            status=RegimeStatus.SUPPORTED,
             description="Régimen incompatible.",
         ),
     )
