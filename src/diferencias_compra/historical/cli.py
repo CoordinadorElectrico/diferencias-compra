@@ -8,7 +8,10 @@ from rich.console import Console
 from rich.table import Table
 
 from diferencias_compra.execution.models import RegimeError
-from diferencias_compra.historical.adapters.cli import register_pre_plabacom_15m_command
+from diferencias_compra.historical.adapters.cli import (
+    register_pre_plabacom_15m_command,
+    register_pre_plabacom_hourly_command,
+)
 from diferencias_compra.historical.calculation.cli import (
     register_pre_plabacom_15m_calculation_command,
 )
@@ -21,6 +24,9 @@ from diferencias_compra.historical.discovery import (
     run_inventory,
 )
 from diferencias_compra.historical.fingerprint import DEFAULT_MAX_SCAN_ROWS
+from diferencias_compra.historical.hourly_calculation.cli import (
+    register_pre_plabacom_hourly_calculation_command,
+)
 
 historical_app = typer.Typer(
     name="historico",
@@ -294,5 +300,7 @@ def comparar_schemas(
 
 
 register_pre_plabacom_15m_command(historical_app)
+register_pre_plabacom_hourly_command(historical_app)
 
 register_pre_plabacom_15m_calculation_command(historical_app)
+register_pre_plabacom_hourly_calculation_command(historical_app)

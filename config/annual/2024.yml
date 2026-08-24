@@ -1,0 +1,69 @@
+anio: 2024
+
+inputs:
+  contratos_regulados:
+    archivo: "data/raw/annual/2024/contratos_regulados/Montos-Contratados-y-Facturados-2024.xlsx"
+    hoja: "Contabilizacion Energia"
+    fila_encabezados: 2
+    fila_inicio_datos: 3
+    column_indexes:
+      distribuidora: 1
+      licitacion: 2
+      adjudicataria: 3
+      suministrador_actual: 4
+      tipo_bloque: 5
+      bloque: 6
+      codigo_cne: 7
+      vigencia_inicio: 8
+      vigencia_fin: 9
+      energia_contratada_anual_mwh: 10
+      bloque2: 11
+    extra_columns:
+      zona_cge:
+        header: "Zona CGE"
+        column_index: 12
+        dtype: text
+      reconversion:
+        header: "Reconversion"
+        column_index: 13
+        dtype: text
+      suministrador_actual2:
+        header: "Suministrador Actual2"
+        column_index: 26
+        dtype: text
+      grupo:
+        header: "GRUPO"
+        column_index: 27
+        dtype: text
+      grupbalance:
+        header: "grupbalance"
+        column_index: 28
+        dtype: text
+
+    column_aliases:
+      energia_contratada_anual_mwh: "Energía Contratada 2024 [MWh]"
+      bloque2: "BLOQUE2"
+      energia_mensual_01_mwh: "1/1/2024"
+      energia_mensual_02_mwh: "1/2/2024"
+      energia_mensual_03_mwh: "1/3/2024"
+      energia_mensual_04_mwh: "1/4/2024"
+      energia_mensual_05_mwh: "1/5/2024"
+      energia_mensual_06_mwh: "1/6/2024"
+      energia_mensual_07_mwh: "1/7/2024"
+      energia_mensual_08_mwh: "1/8/2024"
+      energia_mensual_09_mwh: "1/9/2024"
+      energia_mensual_10_mwh: "1/10/2024"
+      energia_mensual_11_mwh: "1/11/2024"
+      energia_mensual_12_mwh: "1/12/2024"
+
+  mappings_contratos:
+    suministrador_actual_estandarizado: "config/mappings/annual/2024_suministrador_actual_estandarizado.csv"
+    distribuidora_grupo_balance_base: "config/mappings/annual/2024_distribuidora_grupo_balance_base.csv"
+    distribuidora_licitacion_grupo_balance_override: "config/mappings/annual/2024_distribuidora_licitacion_grupo_balance_override.csv"
+
+outputs:
+  bronze:
+    contratos_regulados: "data/bronze/annual/2024/contratos_regulados_raw.parquet"
+    suministrador_actual_estandarizado: "data/bronze/annual/2024/suministrador_actual_estandarizado.parquet"
+    distribuidora_grupo_balance_base: "data/bronze/annual/2024/distribuidora_grupo_balance_base.parquet"
+    distribuidora_licitacion_grupo_balance_override: "data/bronze/annual/2024/distribuidora_licitacion_grupo_balance_override.parquet"

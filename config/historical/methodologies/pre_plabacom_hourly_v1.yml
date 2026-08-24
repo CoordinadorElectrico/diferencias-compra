@@ -1,0 +1,97 @@
+schema_version: 1
+regime_id: pre_plabacom_hourly_v1
+adapter_id: pre_plabacom_hourly_adapter_v1
+pipeline_id: pre_plabacom_hourly_calculation_v1
+methodology_id: diferencias_compra_pre_plabacom_hourly_v1
+resolution_minutes: 60
+contracts:
+  source_balance: pre_plabacom_hourly_balance_v1
+  source_cmg: pre_plabacom_hourly_cmg_v1
+  canonical_grid: canonical_hourly_temporal_grid_v1
+  canonical_balance: canonical_hourly_balance_v1
+  canonical_cmg_lookup: canonical_hourly_cmg_lookup_v1
+policies:
+  temporal_identity: periodo_plus_hora_mensual
+  balance_bar_identity: nombre_barra_suffix_voltage
+  balance_mapping_text_key: upper_strip_accents_trim
+  pnudo_policy: optional_evidence_not_key
+  valuation_policy: access_round_source_preserved_v1
+  cmg_lookup_dimension: nombre_barra
+  resampling_policy: forbidden
+  source_access_mode: read_only
+  balance_row_policy: regulated_only
+  clock_forward_policy: preserve_zero_placeholder
+implementation:
+  revision: 2
+  access_export_engine: compiled_csharp_stream_v2
+  validate_only_scope: metadata_and_frozen_evidence
+  normalize_scope: full_row_level
+  output_hash_policy: always
+  input_hash_policy: frozen_observation_default_strict_rehash_optional
+  progress_every_rows: 250000
+  stale_temporary_cleanup: true
+contract_policy:
+  policy_id: source_resolved_contract_group_v1
+  supplier_source_column: suministrador_actual2
+  group_source_column: grupbalance
+  source_group_evidence_column: grupo
+  cge_zone_source_column: zona_cge
+  reconversion_source_column: reconversion
+  balance_group_source_column: propietario
+  balance_group_resolution_policy: historical_owner_with_cge_reconversion_v1
+  cge_reconversion_output_policy: cge_r_b_to_cge_r_distributor_v1
+  cge_reconversion_override:
+    owner: COLBUN
+    description: RECONVERSION - CGE
+    key_prefix: RECONV_CGED
+    zone: SUR_DX
+    target_group: CGE_R_B
+  cge_reconversion_output:
+    source_group: CGE_R_B
+    source_distributor: CGE DISTRIBUCION
+    output_distributor: CGE_R
+  direct_supplier_allocations:
+  - policy_id: fro_coel_enel_g_202406_v1
+    periods:
+    - '202406'
+    source_owner: ENEL_GENERACION
+    source_description: FRONTEL-COELCHA
+    source_key: FRO_COEL_ENEL_G
+    output_distributor: COELCHA
+    supplier: ENEL_GENERACION
+    synthetic_codigo_cne: HIST_DIRECT_FRO_COEL_ENEL_G
+    rationale: source_identifies_supplier_without_abc_contract_split_dimension
+  cge_zone_semantics: historical_north_south_licitations
+  modern_regimes_inherit_cge_zone: false
+baseline:
+  candidate_reference: prehourly-202406-recalculated-v1
+  reference: null
+  status: pending_official_conciliation
+calculation:
+  stage_order:
+  - selection
+  - preflight
+  - factor_loss
+  - contracts
+  - required_cmg
+  - base_purchase
+  - contract_results
+  - audit
+  - official_comparison
+  - manifest
+  factor_loss_policy: monthly_system_factor_v1
+  required_cmg_policy: required_nonzero_economic_keys
+  retirement_energy_sign: negative_source_to_positive_withdrawal
+  retirement_value_policy: access_round_source_preserved_then_fr
+  purchase_energy_policy: retirement_reference_times_loss_factor
+  purchase_value_policy: purchase_energy_times_hourly_cmg
+  contract_proration_policy: calculation_month_energy_over_grupbalance_total_v1
+  contract_proration_driver:
+    policy_id: calculation_month_v1
+    source: annual_contracts_current_period_energy
+    rule: current_period_energy_over_current_period_grupbalance_total
+  contract_result_grain: distributor_supplier_system_codigo_cne
+comparison:
+  policy_id: pre_plabacom_hourly_official_reference_v1
+  policy_file: config/historical/comparisons/pre_plabacom_hourly_v1.yml
+  reference_role: diagnostic_only
