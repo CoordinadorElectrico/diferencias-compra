@@ -11,10 +11,6 @@ from diferencias_compra.execution.current import (
     Report,
     render_current_pipeline_report,
 )
-from diferencias_compra.execution.historical import (
-    PrePlabacom15mPipeline,
-    PrePlabacomHourlyPipeline,
-)
 from diferencias_compra.execution.metadata import (
     capture_execution_start,
     finalize_execution_provenance,
@@ -57,15 +53,21 @@ class PipelineDispatcher:
     ) -> None:
         self.resolver = resolver
         self.audit_enabled = audit_enabled
-        configured = (
-            {
+        if pipelines is None:
+            # Import diferido: evita ciclos al importar metadata desde
+            # historical.catalog durante la inicialización de paquetes.
+            from diferencias_compra.execution.historical import (
+                PrePlabacom15mPipeline,
+                PrePlabacomHourlyPipeline,
+            )
+
+            configured: Mapping[str, PeriodPipeline] = {
                 "pre_plabacom_hourly_v1": PrePlabacomHourlyPipeline(),
                 "pre_plabacom_15m_v1": PrePlabacom15mPipeline(),
                 PLABACOM_REGIME_ID: CurrentPlabacomPipeline(),
             }
-            if pipelines is None
-            else pipelines
-        )
+        else:
+            configured = pipelines
         self.pipelines = dict(configured)
 
     @classmethod

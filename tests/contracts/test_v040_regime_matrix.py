@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -61,3 +63,23 @@ def test_regime_boundaries_live_only_in_registry() -> None:
         source = path.read_text(encoding="utf-8")
         for boundary in ("202406", "202407", "202504", "202505"):
             assert boundary not in source, f"{boundary} codificado en {path}"
+
+
+def test_historical_temporal_imports_in_fresh_interpreter() -> None:
+    root = Path(__file__).resolve().parents[2]
+    code = (
+        "from diferencias_compra.historical.temporal import "
+        "CanonicalHourlyBalanceRecord; "
+        "print(CanonicalHourlyBalanceRecord.__name__)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=root,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, (
+        "La API temporal histórica debe importar desde un intérprete fresco.\n"
+        f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    )
