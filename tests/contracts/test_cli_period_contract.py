@@ -143,4 +143,13 @@ def test_construir_periodo_historical_requires_execution_inputs(
     )
 
     assert result.exit_code == 1
-    assert "--normalized-dir" in result.output
+    diagnostic = result.output
+    if result.exception is not None:
+        diagnostic = f"{diagnostic}\n{result.exception}"
+    for option in (
+        "--normalized-dir",
+        "--factor-perdida",
+        "--official-result",
+        "--workspace-root",
+    ):
+        assert option in diagnostic
